@@ -417,8 +417,8 @@ public static class WatchAnalyzer
         }
         else if (specs.GpuVendor == "AMD")
         {
-            bestBuild = "Doomsday (CNF)";
-            why = $"Your {specs.GpuName} works best with Doomsday (CNF) using AMD FSR + Frame Generation, or Foxhound (v0.8.2) for lightweight testing.";
+            bestBuild = "LARP-AMD (4.5.1)";
+            why = $"Your {specs.GpuName} works best with LARP-AMD (4.5.1) (RX 6000/9070 XT crash fixes, FSR/XeSS Frame Gen, water & shadow fixes) or Doomsday (CNF).";
         }
         else
         {

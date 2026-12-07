@@ -66,6 +66,7 @@ public sealed class DoomsdayWindow : Window
     {
         "Doomsday (CNF)",
         "CNF-Larp (Backup)",
+        "LARP-AMD (4.5.1)",
         "VIctory-NVIDIA (11.28)",
         "Foxhound (v0.8.2)"
     };
@@ -73,6 +74,7 @@ public sealed class DoomsdayWindow : Window
     {
         "#2 BuildWatch · DLSS/FSR/FG",
         "Upstream CNF Backup",
+        "AMD/XeSS/FSR · v4.5.1",
         "NVIDIA Tuned · F1/F3",
         "Lightweight · v0.8.2"
     };
@@ -80,6 +82,7 @@ public sealed class DoomsdayWindow : Window
     {
         Color.FromRgb(34, 197, 94),
         Color.FromRgb(56, 189, 248),
+        Color.FromRgb(251, 146, 60),
         Color.FromRgb(250, 204, 21),
         Color.FromRgb(244, 114, 182)
     };
@@ -110,7 +113,7 @@ public sealed class DoomsdayWindow : Window
     private readonly TextBlock _heroSub = new() { FontSize = 12.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 10) };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = TextMuted, Margin = new Thickness(0, 8, 0, 0) };
 
-    private readonly Button[] _buildCardBtns = new Button[4];
+    private readonly Button[] _buildCardBtns = new Button[BuildNames.Length];
     private readonly Button _playBtn;
     private readonly Button _stopBtn;
 
@@ -252,20 +255,20 @@ public sealed class DoomsdayWindow : Window
 
         hs.Children.Add(new TextBlock { Text = "SELECT BUILD TO LAUNCH:", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentGreen, Margin = new Thickness(0, 2, 0, 6) });
         var buildGrid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < BuildNames.Length; i++)
         {
             buildGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             int idx = i;
             var cardStack = new StackPanel();
-            cardStack.Children.Add(new TextBlock { Text = BuildNames[i], FontWeight = FontWeights.Bold, FontSize = 12, Foreground = TextMain, TextTrimming = TextTrimming.CharacterEllipsis });
-            cardStack.Children.Add(new TextBlock { Text = BuildBadges[i], FontSize = 10, Foreground = TextMuted, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            cardStack.Children.Add(new TextBlock { Text = BuildNames[i], FontWeight = FontWeights.Bold, FontSize = 11.5, Foreground = TextMain, TextTrimming = TextTrimming.CharacterEllipsis });
+            cardStack.Children.Add(new TextBlock { Text = BuildBadges[i], FontSize = 9.5, Foreground = TextMuted, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
 
             var b = new Button
             {
                 Content = cardStack,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(10, 8, 10, 8),
-                Margin = i == 0 ? new Thickness(0, 0, 4, 0) : i == 3 ? new Thickness(4, 0, 0, 0) : new Thickness(4, 0, 4, 0),
+                Padding = new Thickness(8, 8, 8, 8),
+                Margin = i == 0 ? new Thickness(0, 0, 4, 0) : i == BuildNames.Length - 1 ? new Thickness(4, 0, 0, 0) : new Thickness(4, 0, 4, 0),
                 BorderThickness = new Thickness(1.5),
                 Cursor = Cursors.Hand
             };
@@ -973,8 +976,9 @@ public sealed class DoomsdayWindow : Window
 
         if (idx == 0) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe");
         else if (idx == 1) LaunchLarp("larp.exe");
-        else if (idx == 2) LaunchVictory(Path.Combine(_bin, "victory-nvidia", "victory.exe"), isFoxhound: false);
-        else if (idx == 3) LaunchVictory(Path.Combine(_bin, "foxhound", "victory.exe"), isFoxhound: true);
+        else if (idx == 2) LaunchLarp(Path.Combine("larp-amd", "larp.exe"));
+        else if (idx == 3) LaunchVictory(Path.Combine(_bin, "victory-nvidia", "victory.exe"), isFoxhound: false);
+        else if (idx == 4) LaunchVictory(Path.Combine(_bin, "foxhound", "victory.exe"), isFoxhound: true);
     }
 
     private void LaunchVictory(string hostExe, bool isFoxhound)
@@ -1084,6 +1088,7 @@ public sealed class DoomsdayWindow : Window
         foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList())
             psi.Environment.Remove(k);
 
+        psi.Environment["PATH"] = _bin + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
         psi.Environment["LARP_CACHE_DIR"] = cacheDir;
         psi.Environment["LARP_DATA_DIR"] = dataDir;
         psi.Environment["LARP_FRAME_RATE"] = fps;
