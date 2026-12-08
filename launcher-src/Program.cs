@@ -974,9 +974,9 @@ public sealed class DoomsdayWindow : Window
         _activeSessionBuild = BuildNames[idx];
         _activeSessionStartUtc = DateTime.UtcNow;
 
-        if (idx == 0) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe");
-        else if (idx == 1) LaunchLarp("larp.exe");
-        else if (idx == 2) LaunchLarp(Path.Combine("larp-amd", "larp.exe"));
+        if (idx == 0) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday");
+        else if (idx == 1) LaunchLarp("larp.exe", "larp");
+        else if (idx == 2) LaunchLarp(Path.Combine("larp-amd", "larp.exe"), "larp-amd");
         else if (idx == 3) LaunchVictory(Path.Combine(_bin, "victory-nvidia", "victory.exe"), isFoxhound: false);
         else if (idx == 4) LaunchVictory(Path.Combine(_bin, "foxhound", "victory.exe"), isFoxhound: true);
     }
@@ -1037,7 +1037,7 @@ public sealed class DoomsdayWindow : Window
         StartLoggedProcess(psi);
     }
 
-    private void LaunchLarp(string exeName)
+    private void LaunchLarp(string exeName, string cacheSubdir)
     {
         if (_gameProc != null && !_gameProc.HasExited) return;
         SaveConfig();
@@ -1057,7 +1057,21 @@ public sealed class DoomsdayWindow : Window
             return;
         }
 
-        var cacheDir = Path.Combine(_root, "cache");
+        var rootCache = Path.Combine(_root, "cache");
+        var cacheDir = Path.Combine(rootCache, cacheSubdir);
+        if (cacheSubdir == "doomsday" && !Directory.Exists(cacheDir))
+        {
+            Directory.CreateDirectory(cacheDir);
+            foreach (var sub in new[] { "dstorage", "images", "pipelines", "shaders" })
+            {
+                var oldSub = Path.Combine(rootCache, sub);
+                var newSub = Path.Combine(cacheDir, sub);
+                if (Directory.Exists(oldSub) && !Directory.Exists(newSub))
+                {
+                    try { Directory.Move(oldSub, newSub); } catch { }
+                }
+            }
+        }
         var dataDir = Path.Combine(_root, "data");
         var logsDir = Path.Combine(_root, "logs");
         Directory.CreateDirectory(cacheDir);
