@@ -2,10 +2,10 @@
 
 > **Name Change Notice:** This project was previously named **Doomsday**. We renamed the repository, folder, launcher (`SecretWarsLauncher.exe`), and branding to **SecretWars** because another project already uses the name *Doomsday*.
 
-**SecretWars** is a portable, red-and-black multi-build launcher for running GTA VI (Xbox Series) on Windows PC, bundling **Vodka (v0.5.4)** as the main build alongside **SecretWars (`bin\secretwars.exe`, LarpCity `v1.3.1-rc.4`)**.
+**SecretWars** is a portable, red-and-black multi-build launcher for running GTA VI (Xbox Series) on Windows PC, bundling **Vodka (v0.5.5)** as the main build alongside **SecretWars (`bin\secretwars.exe`, LarpCity `v1.3.1-rc.4`)**.
 
 ## Bundled Builds (Isolated Per-Build Caches, Shared Saves)
-1. **Vodka (`v0.5.4`)** — Main build (`bin\vodka\vodka.exe`, `cache\vodka`): +27% city CPU speedup, 8 GB VRAM DLSS Frame Gen hotfix, compile RAM guard, and 94 shader replacements.
+1. **Vodka (`v0.5.5`)** — Main build (`bin\vodka\vodka.exe`, `cache\vodka`): Warm Pipeline Manifest, Red Smoke Fix, RR Moiré Fix, +27% city CPU speedup, 8 GB VRAM DLSS Frame Gen hotfix + NVIDIA Streamline + MFG-Unlocker.
 2. **SecretWars (`LarpCity v1.3.1-rc.4`)** — (`bin\secretwars.exe`, `cache\secretwars`): Latest `git.larpcity.xyz/larpcity/larp` Windows NVIDIA build.
 
 ## Features

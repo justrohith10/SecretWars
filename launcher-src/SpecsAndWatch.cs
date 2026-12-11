@@ -218,12 +218,12 @@ public static class OptionsCatalog
         bool highVram = specs.VramGb >= 10.5;
 
         string res = lowVram ? "1280x720" : "1920x1080";
-        string budget = specs.RamGb <= 12 || lowVram ? "2000" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
-        string texDrop = lowVram ? "2 levels down" : midVram ? "1 level down" : "full";
+        string budget = specs.RamGb <= 12 || lowVram ? "2000" : midVram ? "2000" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
+        string texDrop = lowVram || midVram ? "2 levels down" : "full";
         string upscaler = isNvidia ? "dlss" : "fsr";
-        string upscalerMode = lowVram ? "performance" : "quality";
-        string fg = isNvidia && specs.RtxSeries >= 40 ? "2x" : isAmd ? "2x" : "off";
-        string fgGen = isNvidia && specs.RtxSeries >= 40 ? "dlss" : "fsr";
+        string upscalerMode = lowVram || midVram ? "performance" : "quality";
+        string fg = isNvidia && specs.RtxSeries >= 20 ? "2x" : isAmd ? "2x" : "off";
+        string fgGen = isNvidia && specs.RtxSeries >= 20 ? "dlss" : "fsr";
         string qualityMain = lowVram ? "low" : midVram ? "medium" : "high";
 
         return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -428,5 +428,216 @@ public static class WatchAnalyzer
         sb.AppendLine($"  ★ Best Suitable Build: {bestBuild}");
         sb.AppendLine($"  {why}");
         return sb.ToString();
+    }
+}
+
+public sealed class BuildVersionsState
+{
+    public string VodkaVersion { get; set; } = "v0.5.5";
+    public string SecretWarsVersion { get; set; } = "v1.3.1-rc.4";
+}
+
+public static class BuildUpdater
+{
+    private static readonly HttpClient Http = CreateClient();
+
+    private static HttpClient CreateClient()
+    {
+        var c = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("SecretWarsLauncher/1.0");
+        return c;
+    }
+
+    public static BuildVersionsState LoadVersions(string root)
+    {
+        var p = Path.Combine(root, "build-versions.json");
+        try
+        {
+            if (File.Exists(p))
+                return JsonSerializer.Deserialize<BuildVersionsState>(File.ReadAllText(p)) ?? new BuildVersionsState();
+        }
+        catch { }
+        return new BuildVersionsState();
+    }
+
+    public static void SaveVersions(string root, BuildVersionsState state)
+    {
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "build-versions.json"),
+                JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    public static async Task<string> CheckAndUpdateAsync(string root, string binDir, Action<string> onProgress)
+    {
+        var state = LoadVersions(root);
+        var notes = new List<string>();
+        bool anyUpdated = false;
+
+        // 1. Check skuza-oss/vodka latest
+        try
+        {
+            onProgress("Checking Vodka updates...");
+            var json = await Http.GetStringAsync("https://api.github.com/repos/skuza-oss/vodka/releases/latest");
+            using var doc = JsonDocument.Parse(json);
+            var latestTag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            if (!string.IsNullOrWhiteSpace(latestTag) && !string.Equals(latestTag, state.VodkaVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                string? zipUrl = null;
+                foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+                {
+                    var name = a.GetProperty("name").GetString() ?? "";
+                    if (name.Equals("vodka-win64.zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        zipUrl = a.GetProperty("browser_download_url").GetString();
+                        break;
+                    }
+                }
+                if (!string.IsNullOrEmpty(zipUrl))
+                {
+                    onProgress($"Downloading Vodka {latestTag}...");
+                    var tmpZip = Path.Combine(Path.GetTempPath(), "sw-vodka-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+                    var tmpExt = Path.Combine(Path.GetTempPath(), "sw-vodka-ext-" + Guid.NewGuid().ToString("N")[..8]);
+                    try
+                    {
+                        var bytes = await Http.GetByteArrayAsync(zipUrl);
+                        await File.WriteAllBytesAsync(tmpZip, bytes);
+                        System.IO.Compression.ZipFile.ExtractToDirectory(tmpZip, tmpExt, true);
+
+                        var vd = Path.Combine(binDir, "vodka");
+                        Directory.CreateDirectory(vd);
+                        foreach (var f in new[] { "vodka.exe", "README.md", "CHANGELOG.md", "LICENSE" })
+                        {
+                            var srcF = Path.Combine(tmpExt, f);
+                            if (File.Exists(srcF)) File.Copy(srcF, Path.Combine(vd, f), true);
+                        }
+                        foreach (var d in new[] { "shader-replace", "licenses", "scripts" })
+                        {
+                            var srcD = Path.Combine(tmpExt, d);
+                            var dstD = Path.Combine(vd, d);
+                            if (Directory.Exists(srcD))
+                            {
+                                if (Directory.Exists(dstD)) Directory.Delete(dstD, true);
+                                CopyDir(srcD, dstD);
+                            }
+                        }
+                        notes.Add($"Updated Vodka: {state.VodkaVersion} -> {latestTag} (cache & saves preserved)");
+                        state.VodkaVersion = latestTag;
+                        anyUpdated = true;
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
+                        try { if (Directory.Exists(tmpExt)) Directory.Delete(tmpExt, true); } catch { }
+                    }
+                }
+            }
+            else
+            {
+                notes.Add($"Vodka is up to date ({state.VodkaVersion})");
+            }
+        }
+        catch (Exception ex)
+        {
+            notes.Add($"Vodka check failed: {ex.Message}");
+        }
+
+        // 2. Check larpcity/larp latest Windows NVIDIA release
+        try
+        {
+            onProgress("Checking SecretWars (LarpCity) updates...");
+            var json = await Http.GetStringAsync("https://git.larpcity.xyz/api/v1/repos/larpcity/larp/releases?limit=15");
+            using var doc = JsonDocument.Parse(json);
+            JsonElement? match = null;
+            foreach (var rel in doc.RootElement.EnumerateArray())
+            {
+                var tag = rel.GetProperty("tag_name").GetString() ?? "";
+                if (tag.Contains("linux", StringComparison.OrdinalIgnoreCase)
+                    || tag.Contains("arc", StringComparison.OrdinalIgnoreCase)
+                    || tag.Contains("amd", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                match = rel;
+                break;
+            }
+            if (match.HasValue)
+            {
+                var latestTag = match.Value.GetProperty("tag_name").GetString() ?? "";
+                if (!string.IsNullOrWhiteSpace(latestTag) && !string.Equals(latestTag, state.SecretWarsVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    string? zipUrl = null;
+                    foreach (var a in match.Value.GetProperty("assets").EnumerateArray())
+                    {
+                        var name = a.GetProperty("name").GetString() ?? "";
+                        if (name.EndsWith("-UPDATE.zip", StringComparison.OrdinalIgnoreCase))
+                        {
+                            zipUrl = a.GetProperty("browser_download_url").GetString();
+                            break;
+                        }
+                        if (zipUrl == null && name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase))
+                            zipUrl = a.GetProperty("browser_download_url").GetString();
+                    }
+                    if (!string.IsNullOrEmpty(zipUrl))
+                    {
+                        onProgress($"Downloading SecretWars {latestTag}...");
+                        var tmpZip = Path.Combine(Path.GetTempPath(), "sw-larp-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+                        var tmpExt = Path.Combine(Path.GetTempPath(), "sw-larp-ext-" + Guid.NewGuid().ToString("N")[..8]);
+                        try
+                        {
+                            var bytes = await Http.GetByteArrayAsync(zipUrl);
+                            await File.WriteAllBytesAsync(tmpZip, bytes);
+                            System.IO.Compression.ZipFile.ExtractToDirectory(tmpZip, tmpExt, true);
+
+                            var larpRoot = Directory.Exists(Path.Combine(tmpExt, "Larp", "bin"))
+                                ? Path.Combine(tmpExt, "Larp")
+                                : tmpExt;
+                            var srcBin = Path.Combine(larpRoot, "bin");
+                            var srcExe = Path.Combine(srcBin, "larp.exe");
+                            if (File.Exists(srcExe))
+                                File.Copy(srcExe, Path.Combine(binDir, "secretwars.exe"), true);
+                            foreach (var d in new[] { "shader-replace", "D3D12", "dlss", "fsr" })
+                            {
+                                var sd = Path.Combine(srcBin, d);
+                                if (Directory.Exists(sd))
+                                {
+                                    var dd = Path.Combine(binDir, d);
+                                    if (Directory.Exists(dd)) Directory.Delete(dd, true);
+                                    CopyDir(sd, dd);
+                                }
+                            }
+                            notes.Add($"Updated SecretWars: {state.SecretWarsVersion} -> {latestTag} (cache & saves preserved)");
+                            state.SecretWarsVersion = latestTag;
+                            anyUpdated = true;
+                        }
+                        finally
+                        {
+                            try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
+                            try { if (Directory.Exists(tmpExt)) Directory.Delete(tmpExt, true); } catch { }
+                        }
+                    }
+                }
+                else
+                {
+                    notes.Add($"SecretWars is up to date ({state.SecretWarsVersion})");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            notes.Add($"SecretWars check failed: {ex.Message}");
+        }
+
+        if (anyUpdated) SaveVersions(root, state);
+        return string.Join("\n• ", notes);
+    }
+
+    private static void CopyDir(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src))
+            File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
+        foreach (var d in Directory.GetDirectories(src))
+            CopyDir(d, Path.Combine(dst, Path.GetFileName(d)));
     }
 }

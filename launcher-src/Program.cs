@@ -64,12 +64,12 @@ public sealed class DoomsdayWindow : Window
 
     private static readonly string[] BuildNames =
     {
-        "Vodka (v0.5.4)",
+        "Vodka (v0.5.5)",
         "SecretWars (LarpCity 1.3.1)"
     };
     private static readonly string[] BuildBadges =
     {
-        "Main · +27% CPU · 8GB FG Fix",
+        "Main · Warm Pipeline · DLSS FG",
         "secretwars.exe · LarpCity v1.3.1-rc.4"
     };
     private static readonly Color[] SeriesColors =
@@ -152,7 +152,7 @@ public sealed class DoomsdayWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI");
 
-        _playBtn = MakePrimaryButton("PLAY · Vodka (v0.5.4)", (_, _) => LaunchSelected());
+        _playBtn = MakePrimaryButton("PLAY · Vodka (v0.5.5)", (_, _) => LaunchSelected());
         _stopBtn = MakeStopButton("Close Game", (_, _) => StopGame());
         _stopBtn.IsEnabled = false;
 
@@ -220,6 +220,9 @@ public sealed class DoomsdayWindow : Window
 
         Loaded += (_, _) =>
         {
+            var ver = BuildUpdater.LoadVersions(_root);
+            BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
+            BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
             LoadConfig();
             ImportPlayLogIfMissing();
             ShowTab("Home");
@@ -275,11 +278,13 @@ public sealed class DoomsdayWindow : Window
         _stopBtn.Margin = new Thickness(0, 0, 10, 0);
         var fixQuick = MakeGhostButton("Fix Saves", (_, _) => FixSaves()); fixQuick.Margin = new Thickness(0, 0, 8, 0);
         var prepQuick = MakeGhostButton("Pre-Compile Shaders", (_, _) => PrecompileSelected()); prepQuick.Margin = new Thickness(0, 0, 8, 0);
-        var cmpQuick = MakeGhostButton("Compare Builds", (_, _) => ShowTab("Compare"));
+        var updQuick = MakeGhostButton("Update", (_, _) => _ = CheckAndUpdateBuildsAsync()); updQuick.Margin = new Thickness(0, 0, 8, 0);
+        var cmpQuick = MakeGhostButton("Compare", (_, _) => ShowTab("Compare"));
         btnRow.Children.Add(_playBtn);
         btnRow.Children.Add(_stopBtn);
         btnRow.Children.Add(fixQuick);
         btnRow.Children.Add(prepQuick);
+        btnRow.Children.Add(updQuick);
         btnRow.Children.Add(cmpQuick);
         hs.Children.Add(btnRow);
         hs.Children.Add(_statusText);
@@ -987,6 +992,23 @@ public sealed class DoomsdayWindow : Window
         File.WriteAllText(Path.Combine(_root, "extra-env.txt"), _extraEnvBox.Text.Trim());
     }
 
+    private async System.Threading.Tasks.Task CheckAndUpdateBuildsAsync()
+    {
+        if (_gameProc != null && !_gameProc.HasExited)
+        {
+            MessageBox.Show("Please close the running game before updating builds.", "SecretWars Updater", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        _statusText.Text = "Checking for latest Vodka & SecretWars updates...";
+        var result = await BuildUpdater.CheckAndUpdateAsync(_root, _bin, msg => Dispatcher.Invoke(() => _statusText.Text = msg));
+        var ver = BuildUpdater.LoadVersions(_root);
+        BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
+        BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+        SetSelectedBuild(_selectedBuildIndex);
+        _statusText.Text = "Data, cache & saves stored locally in this launcher folder";
+        MessageBox.Show($"Update check complete:\n\n• {result}", "SecretWars Updater", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void PrecompileSelected()
     {
         if (_gameProc != null && !_gameProc.HasExited)
@@ -1026,6 +1048,12 @@ public sealed class DoomsdayWindow : Window
         psi.Environment["LARP_DATA_DIR"] = Path.Combine(_root, "data");
         psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
         psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
+        var slDir = Path.Combine(_bin, "vodka", "streamline");
+        if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
+            psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
+        var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
+        if (File.Exists(mfgDll))
+            psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
         _activeSessionBuild = $"{BuildNames[_selectedBuildIndex]} (Pre-Compile)";
         StartLoggedProcess(psi);
         ShowTab("Logs");
@@ -1191,6 +1219,12 @@ public sealed class DoomsdayWindow : Window
         }
         psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
         psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
+        var slDir = Path.Combine(_bin, "vodka", "streamline");
+        if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
+            psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
+        var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
+        if (File.Exists(mfgDll))
+            psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
         ApplyExtraEnv(psi);
         StartLoggedProcess(psi);
     }
