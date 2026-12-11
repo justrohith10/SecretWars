@@ -65,23 +65,17 @@ public sealed class DoomsdayWindow : Window
     private static readonly string[] BuildNames =
     {
         "Vodka (v0.5.4)",
-        "Doomsday (CNF)",
-        "LARP-AMD (4.6.1)",
-        "CNF-Larp (Backup)"
+        "SecretWars (LarpCity 1.3.1)"
     };
     private static readonly string[] BuildBadges =
     {
         "Main · +27% CPU · 8GB FG Fix",
-        "CNF Build · DLSS/FSR/FG",
-        "AMD/XeSS/FSR · v4.6.1",
-        "Upstream CNF Backup"
+        "secretwars.exe · LarpCity v1.3.1-rc.4"
     };
     private static readonly Color[] SeriesColors =
     {
         Color.FromRgb(239, 68, 68),
-        Color.FromRgb(251, 146, 60),
-        Color.FromRgb(56, 189, 248),
-        Color.FromRgb(244, 114, 182)
+        Color.FromRgb(56, 189, 248)
     };
 
     private readonly string _root;
@@ -601,7 +595,7 @@ public sealed class DoomsdayWindow : Window
             FontSize = 13,
             LineHeight = 22,
             Text =
-                "1. Pick a build on Home: Vodka (v0.5.4, Main), Doomsday (CNF), LARP-AMD (4.6.1), or CNF-Larp.\n" +
+                "1. Pick a build on Home: Vodka (v0.5.4, Main) or SecretWars (LarpCity v1.3.1-rc.4, secretwars.exe).\n" +
                 "2. Select your GTA VI folder containing game_scarlett_master.exe (Browse... or Auto-Find).\n" +
                 "3. Open Settings to configure all F10 DLSS / FSR / Frame Gen / Quality options, click Optimized for your PC, or check live PortWatch & BuildWatch rankings.\n" +
                 "4. Play different builds and open Compare to view per-build FPS averages, min/max, and graphs.\n" +
@@ -1009,9 +1003,7 @@ public sealed class DoomsdayWindow : Window
         (string exeRel, string cacheSub) = _selectedBuildIndex switch
         {
             0 => (Path.Combine("vodka", "vodka.exe"), "vodka"),
-            1 => (File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday"),
-            2 => (Path.Combine("larp-amd", "larp.exe"), "larp-amd"),
-            _ => ("larp.exe", "larp")
+            _ => ("secretwars.exe", "secretwars")
         };
         var hostExe = Path.Combine(_bin, exeRel);
         if (!File.Exists(hostExe)) return;
@@ -1046,9 +1038,7 @@ public sealed class DoomsdayWindow : Window
         _activeSessionStartUtc = DateTime.UtcNow;
 
         if (idx == 0) LaunchLarp(Path.Combine("vodka", "vodka.exe"), "vodka");
-        else if (idx == 1) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday");
-        else if (idx == 2) LaunchLarp(Path.Combine("larp-amd", "larp.exe"), "larp-amd");
-        else if (idx == 3) LaunchLarp("larp.exe", "larp");
+        else LaunchLarp("secretwars.exe", "secretwars");
     }
 
     private void LaunchVictory(string hostExe, bool isFoxhound)

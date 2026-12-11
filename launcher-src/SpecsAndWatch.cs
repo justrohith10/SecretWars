@@ -412,13 +412,13 @@ public static class WatchAnalyzer
         {
             bestBuild = "Vodka (v0.5.4)";
             why = specs.RtxSeries >= 40
-                ? $"Your {specs.GpuName} supports DLSS 3 + Frame Generation + Reflex. Vodka (v0.5.4) is the #1 Main Build (+27% city CPU speedup & 8 GB VRAM DLSS FG hotfix). Backup: Doomsday (CNF)."
-                : $"Your {specs.GpuName} ({specs.VramGb:F1} GB VRAM) works best with Vodka (v0.5.4) using DLSS + 8 GB VRAM FG fix. Backup: Doomsday (CNF).";
+                ? $"Your {specs.GpuName} supports DLSS 3 + Frame Generation + Reflex. Vodka (v0.5.4) is the #1 Main Build (+27% city CPU speedup & 8 GB VRAM DLSS FG hotfix). Alternative: SecretWars (LarpCity v1.3.1-rc.4)."
+                : $"Your {specs.GpuName} ({specs.VramGb:F1} GB VRAM) works best with Vodka (v0.5.4) using DLSS + 8 GB VRAM FG fix. Alternative: SecretWars (LarpCity v1.3.1-rc.4).";
         }
         else if (specs.GpuVendor == "AMD")
         {
-            bestBuild = "Vodka (v0.5.4)";
-            why = $"Your {specs.GpuName} works great with Vodka (v0.5.4) (+27% CPU speedup & FSR/XeSS) or LARP-AMD (4.6.1) (RX 6000/9070 XT crash & water/shadow fixes).";
+            bestBuild = "SecretWars (LarpCity 1.3.1)";
+            why = $"Your {specs.GpuName} can run SecretWars (LarpCity v1.3.1-rc.4) with FSR + Frame Gen or Vodka (v0.5.4).";
         }
         else
         {
