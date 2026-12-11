@@ -4,11 +4,9 @@
 /logs/
 /game-dir.txt
 /bin/
-/DoomsdayLauncher.exe
-/DoomsdayLauncher.dll
-/DoomsdayLauncher.deps.json
-/DoomsdayLauncher.runtimeconfig.json
-/DoomsdayLauncher.pdb
+/DoomsdayLauncher.*
+/SecretWarsLauncher.*
+/selected-build.txt
 
 # Build artifacts
 /src/target/

@@ -1,6 +1,8 @@
-# Secret Wars — GTA VI PC Multi-Build Launcher
+# SecretWars — GTA VI PC Multi-Build Launcher
 
-**Secret Wars** (formerly *Doomsday*) is a portable, red-and-black multi-build launcher for running GTA VI (Xbox Series) on Windows PC, bundling **Vodka (v0.5.4)** as the main build alongside **Doomsday (CNF)**, **LARP-AMD (4.6.1)**, and **CNF-Larp (Backup)**.
+> **Name Change Notice:** This project was previously named **Doomsday**. We renamed the repository, folder, launcher (`SecretWarsLauncher.exe`), and branding to **SecretWars** because another project already uses the name *Doomsday*.
+
+**SecretWars** is a portable, red-and-black multi-build launcher for running GTA VI (Xbox Series) on Windows PC, bundling **Vodka (v0.5.4)** as the main build alongside **Doomsday (CNF)**, **LARP-AMD (4.6.1)**, and **CNF-Larp (Backup)**.
 
 ## Bundled Builds (Isolated Per-Build Caches, Shared Saves)
 1. **Vodka (`v0.5.4`)** — Main build (`bin\vodka\vodka.exe`, `cache\vodka`): +27% city CPU speedup, 8 GB VRAM DLSS Frame Gen hotfix, compile RAM guard, and 94 shader replacements.
