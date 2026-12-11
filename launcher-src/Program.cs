@@ -280,10 +280,12 @@ public sealed class DoomsdayWindow : Window
         _playBtn.Margin = new Thickness(0, 0, 10, 0);
         _stopBtn.Margin = new Thickness(0, 0, 10, 0);
         var fixQuick = MakeGhostButton("Fix Saves", (_, _) => FixSaves()); fixQuick.Margin = new Thickness(0, 0, 8, 0);
+        var prepQuick = MakeGhostButton("Pre-Compile Shaders", (_, _) => PrecompileSelected()); prepQuick.Margin = new Thickness(0, 0, 8, 0);
         var cmpQuick = MakeGhostButton("Compare Builds", (_, _) => ShowTab("Compare"));
         btnRow.Children.Add(_playBtn);
         btnRow.Children.Add(_stopBtn);
         btnRow.Children.Add(fixQuick);
+        btnRow.Children.Add(prepQuick);
         btnRow.Children.Add(cmpQuick);
         hs.Children.Add(btnRow);
         hs.Children.Add(_statusText);
@@ -962,6 +964,52 @@ public sealed class DoomsdayWindow : Window
         OptionsCatalog.WriteIni(Path.Combine(_root, "options.ini"), optIni);
 
         File.WriteAllText(Path.Combine(_root, "extra-env.txt"), _extraEnvBox.Text.Trim());
+    }
+
+    private void PrecompileSelected()
+    {
+        if (_gameProc != null && !_gameProc.HasExited)
+        {
+            MessageBox.Show("Close the running game before pre-compiling shaders.", "Secret Wars Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var gameDir = _gameDirBox.Text.Trim();
+        if (!File.Exists(Path.Combine(gameDir, "game_scarlett_master.exe")))
+        {
+            MessageBox.Show("Select your GTA VI folder first.", "Secret Wars Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        (string exeRel, string cacheSub) = _selectedBuildIndex switch
+        {
+            0 => (Path.Combine("vodka", "vodka.exe"), "vodka"),
+            1 => (File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday"),
+            2 => (Path.Combine("larp-amd", "larp.exe"), "larp-amd"),
+            _ => ("larp.exe", "larp")
+        };
+        var hostExe = Path.Combine(_bin, exeRel);
+        if (!File.Exists(hostExe)) return;
+
+        var cacheDir = Path.Combine(_root, "cache", cacheSub);
+        Directory.CreateDirectory(cacheDir);
+        var psi = new ProcessStartInfo
+        {
+            FileName = hostExe,
+            Arguments = $"prepare-shaders --pipelines \"{gameDir}\"",
+            WorkingDirectory = _root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        psi.Environment["PATH"] = _bin + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
+        psi.Environment["LARP_GAME_DIR"] = gameDir;
+        psi.Environment["LARP_CACHE_DIR"] = cacheDir;
+        psi.Environment["LARP_DATA_DIR"] = Path.Combine(_root, "data");
+        psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
+        psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
+        _activeSessionBuild = $"{BuildNames[_selectedBuildIndex]} (Pre-Compile)";
+        StartLoggedProcess(psi);
+        ShowTab("Logs");
     }
 
     private void LaunchSelected()
