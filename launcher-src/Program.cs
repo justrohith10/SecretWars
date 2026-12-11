@@ -30,7 +30,7 @@ public static class Program
         app.DispatcherUnhandledException += (_, e) =>
         {
             LogCrash(e.Exception);
-            MessageBox.Show($"Launcher error:\n{e.Exception.Message}", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Launcher error:\n{e.Exception.Message}", "Secret Wars Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         };
         app.Run(new DoomsdayWindow());
@@ -50,40 +50,37 @@ public static class Program
 
 public sealed class DoomsdayWindow : Window
 {
-    private static readonly Brush BgDeep = Brush("#060A07");
-    private static readonly Brush BgSide = Brush("#09110C");
-    private static readonly Brush BgCard = Brush("#0D1711");
-    private static readonly Brush BgInputDark = Brush("#111F16");
-    private static readonly Brush BgComboLight = Brush("#DCFCE7");
-    private static readonly Brush TextBlack = Brush("#050806");
-    private static readonly Brush BorderGreen = Brush("#1F4B2F");
-    private static readonly Brush AccentGreen = Brush("#22C55E");
-    private static readonly Brush AccentLight = Brush("#4ADE80");
-    private static readonly Brush TextMain = Brush("#E6F4EA");
-    private static readonly Brush TextMuted = Brush("#8AA995");
+    private static readonly Brush BgDeep = Brush("#070505");
+    private static readonly Brush BgSide = Brush("#0E0707");
+    private static readonly Brush BgCard = Brush("#150B0B");
+    private static readonly Brush BgInputDark = Brush("#1F0F0F");
+    private static readonly Brush BgComboLight = Brush("#FEE2E2");
+    private static readonly Brush TextBlack = Brush("#080505");
+    private static readonly Brush BorderGreen = Brush("#4A1818");
+    private static readonly Brush AccentGreen = Brush("#EF4444");
+    private static readonly Brush AccentLight = Brush("#F87171");
+    private static readonly Brush TextMain = Brush("#F8E8E8");
+    private static readonly Brush TextMuted = Brush("#B08A8A");
 
     private static readonly string[] BuildNames =
     {
+        "Vodka (v0.5.4)",
         "Doomsday (CNF)",
-        "CNF-Larp (Backup)",
-        "LARP-AMD (4.5.1)",
-        "VIctory-NVIDIA (11.28)",
-        "Foxhound (v0.8.2)"
+        "LARP-AMD (4.6.1)",
+        "CNF-Larp (Backup)"
     };
     private static readonly string[] BuildBadges =
     {
-        "#2 BuildWatch · DLSS/FSR/FG",
-        "Upstream CNF Backup",
-        "AMD/XeSS/FSR · v4.5.1",
-        "NVIDIA Tuned · F1/F3",
-        "Lightweight · v0.8.2"
+        "Main · +27% CPU · 8GB FG Fix",
+        "CNF Build · DLSS/FSR/FG",
+        "AMD/XeSS/FSR · v4.6.1",
+        "Upstream CNF Backup"
     };
     private static readonly Color[] SeriesColors =
     {
-        Color.FromRgb(34, 197, 94),
-        Color.FromRgb(56, 189, 248),
+        Color.FromRgb(239, 68, 68),
         Color.FromRgb(251, 146, 60),
-        Color.FromRgb(250, 204, 21),
+        Color.FromRgb(56, 189, 248),
         Color.FromRgb(244, 114, 182)
     };
 
@@ -127,7 +124,7 @@ public sealed class DoomsdayWindow : Window
     private readonly TextBox _extraEnvBox = new() { Background = BgDeep, Foreground = TextMain, CaretBrush = AccentLight, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(8), FontFamily = new FontFamily("Consolas"), FontSize = 12, Height = 76, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
     private readonly Dictionary<string, ComboBox> _optionCombos = new(StringComparer.OrdinalIgnoreCase);
-    private readonly TextBox _watchReportBox = new() { Background = BgDeep, Foreground = Brush("#D1FAE5"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(10), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Height = 190, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly TextBox _watchReportBox = new() { Background = BgDeep, Foreground = Brush("#FEE2E2"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(10), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Height = 190, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _presetStatus = new() { FontSize = 11.5, Foreground = AccentLight, Margin = new Thickness(0, 6, 0, 0) };
 
     private readonly TextBlock _statFps = new() { Text = "–", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = AccentLight, Margin = new Thickness(0, 3, 0, 0) };
@@ -140,7 +137,7 @@ public sealed class DoomsdayWindow : Window
     private readonly Canvas _lineChartCanvas = new() { Height = 210, Background = BgDeep };
     private readonly TextBlock _compareSummaryText = new() { FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
 
-    private readonly TextBox _fullLogBox = new() { Background = BgDeep, Foreground = Brush("#A7F3D0"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, IsReadOnly = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBox _fullLogBox = new() { Background = BgDeep, Foreground = Brush("#FECACA"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, IsReadOnly = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap };
     private readonly ListBox _savesList = new() { Background = BgDeep, Foreground = TextMain, BorderBrush = BorderGreen, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
 
     public DoomsdayWindow()
@@ -151,7 +148,7 @@ public sealed class DoomsdayWindow : Window
         _benchPath = Path.Combine(_root, "logs", "benchmarks.json");
         _specs = PcSpecs.Detect();
 
-        Title = "DOOMSDAY LAUNCHER";
+        Title = "SECRET WARS LAUNCHER";
         Width = 980;
         Height = 680;
         MinWidth = 860;
@@ -161,7 +158,7 @@ public sealed class DoomsdayWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI");
 
-        _playBtn = MakePrimaryButton("PLAY · Doomsday (CNF)", (_, _) => LaunchSelected());
+        _playBtn = MakePrimaryButton("PLAY · Vodka (v0.5.4)", (_, _) => LaunchSelected());
         _stopBtn = MakeStopButton("Close Game", (_, _) => StopGame());
         _stopBtn.IsEnabled = false;
 
@@ -182,10 +179,10 @@ public sealed class DoomsdayWindow : Window
         var sideDock = new DockPanel();
 
         var brandRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 6, 20) };
-        var badge = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Brush("#0D2616"), BorderBrush = AccentGreen, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 10, 0) };
-        badge.Child = new TextBlock { Text = "A", FontWeight = FontWeights.ExtraBold, FontSize = 15, Foreground = AccentLight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var badge = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Brush("#2B0E0E"), BorderBrush = AccentGreen, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 10, 0) };
+        badge.Child = new TextBlock { Text = "S", FontWeight = FontWeights.ExtraBold, FontSize = 15, Foreground = AccentLight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var brandTxt = new StackPanel();
-        brandTxt.Children.Add(new TextBlock { Text = "DOOMSDAY", FontWeight = FontWeights.ExtraBold, FontSize = 14.5, Foreground = AccentGreen });
+        brandTxt.Children.Add(new TextBlock { Text = "SECRET WARS", FontWeight = FontWeights.ExtraBold, FontSize = 14.5, Foreground = AccentGreen });
         brandTxt.Children.Add(new TextBlock { Text = "GTA VI · PC", FontSize = 10.5, Foreground = TextMuted });
         brandRow.Children.Add(badge);
         brandRow.Children.Add(brandTxt);
@@ -250,7 +247,7 @@ public sealed class DoomsdayWindow : Window
         eyeRow.Children.Add(_statusDot);
         eyeRow.Children.Add(_heroEyebrow);
         hs.Children.Add(eyeRow);
-        hs.Children.Add(new TextBlock { Text = "GTA VI · Multi-Build Launcher", FontSize = 21, FontWeight = FontWeights.ExtraBold, Foreground = TextMain });
+        hs.Children.Add(new TextBlock { Text = "GTA VI · Secret Wars", FontSize = 21, FontWeight = FontWeights.ExtraBold, Foreground = TextMain });
         hs.Children.Add(_heroSub);
 
         hs.Children.Add(new TextBlock { Text = "SELECT BUILD TO LAUNCH:", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentGreen, Margin = new Thickness(0, 2, 0, 6) });
@@ -529,7 +526,7 @@ public sealed class DoomsdayWindow : Window
 
         var dropZone = new Border
         {
-            Background = Brush("#0B1910"),
+            Background = Brush("#140A0A"),
             BorderBrush = AccentGreen,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
@@ -548,20 +545,20 @@ public sealed class DoomsdayWindow : Window
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effects = DragDropEffects.Copy;
-                dropZone.Background = Brush("#122B1B");
+                dropZone.Background = Brush("#291212");
             }
             else e.Effects = DragDropEffects.None;
             e.Handled = true;
         };
-        dropZone.DragLeave += (_, _) => dropZone.Background = Brush("#0B1910");
+        dropZone.DragLeave += (_, _) => dropZone.Background = Brush("#140A0A");
         dropZone.Drop += (_, e) =>
         {
-            dropZone.Background = Brush("#0B1910");
+            dropZone.Background = Brush("#140A0A");
             if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
             {
                 var zip = files.FirstOrDefault(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
                 if (zip != null) ImportSaveZip(zip);
-                else MessageBox.Show("Please drop a .zip file containing save containers.", "Doomsday Saves", MessageBoxButton.OK, MessageBoxImage.Warning);
+                else MessageBox.Show("Please drop a .zip file containing save containers.", "Secret Wars Saves", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         dropZone.MouseLeftButtonUp += (_, _) =>
@@ -602,15 +599,14 @@ public sealed class DoomsdayWindow : Window
             FontSize = 13,
             LineHeight = 22,
             Text =
-                "1. Pick a build on Home (Doomsday CNF, CNF-Larp, VIctory-NVIDIA 11.28, or Foxhound v0.8.2).\n" +
+                "1. Pick a build on Home: Vodka (v0.5.4, Main), Doomsday (CNF), LARP-AMD (4.6.1), or CNF-Larp.\n" +
                 "2. Select your GTA VI folder containing game_scarlett_master.exe (Browse... or Auto-Find).\n" +
                 "3. Open Settings to configure all F10 DLSS / FSR / Frame Gen / Quality options, click Optimized for your PC, or check live PortWatch & BuildWatch rankings.\n" +
                 "4. Play different builds and open Compare to view per-build FPS averages, min/max, and graphs.\n" +
                 "5. If the game cannot save, click Fix Saves (Home) or Fix (Saves) to repair save container hashes.\n" +
                 "6. Drag & drop any save .zip onto the Saves tab to install it automatically.\n\n" +
                 "In-game hotkeys:\n" +
-                "• Doomsday / CNF-Larp: F9 = Performance Panel · F10 = Settings Menu\n" +
-                "• VIctory-NVIDIA: F1 = Menu · F3 = Panel"
+                "• Vodka / Doomsday / LARP: F9 = Performance Panel · F10 = Settings Menu"
         };
         panel.Children.Add(c);
         _viewHelp.Content = panel;
@@ -628,7 +624,7 @@ public sealed class DoomsdayWindow : Window
             var b = _buildCardBtns[i];
             if (b == null) continue;
             bool sel = i == idx;
-            b.Background = sel ? Brush("#13321E") : BgInputDark;
+            b.Background = sel ? Brush("#381414") : BgInputDark;
             b.BorderBrush = sel ? AccentLight : BorderGreen;
         }
         UpdateSubtitle();
@@ -879,7 +875,7 @@ public sealed class DoomsdayWindow : Window
         foreach (var b in _navBtns)
         {
             bool active = string.Equals(b.Content as string, tab, StringComparison.Ordinal);
-            b.Background = active ? Brush("#102417") : Brushes.Transparent;
+            b.Background = active ? Brush("#2B1111") : Brushes.Transparent;
             b.Foreground = active ? AccentLight : TextMuted;
         }
         if (tab == "Saves") RefreshSaves();
@@ -974,11 +970,10 @@ public sealed class DoomsdayWindow : Window
         _activeSessionBuild = BuildNames[idx];
         _activeSessionStartUtc = DateTime.UtcNow;
 
-        if (idx == 0) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday");
-        else if (idx == 1) LaunchLarp("larp.exe", "larp");
+        if (idx == 0) LaunchLarp(Path.Combine("vodka", "vodka.exe"), "vodka");
+        else if (idx == 1) LaunchLarp(File.Exists(Path.Combine(_bin, "doomsday.exe")) ? "doomsday.exe" : "larp.exe", "doomsday");
         else if (idx == 2) LaunchLarp(Path.Combine("larp-amd", "larp.exe"), "larp-amd");
-        else if (idx == 3) LaunchVictory(Path.Combine(_bin, "victory-nvidia", "victory.exe"), isFoxhound: false);
-        else if (idx == 4) LaunchVictory(Path.Combine(_bin, "foxhound", "victory.exe"), isFoxhound: true);
+        else if (idx == 3) LaunchLarp("larp.exe", "larp");
     }
 
     private void LaunchVictory(string hostExe, bool isFoxhound)
@@ -1106,6 +1101,12 @@ public sealed class DoomsdayWindow : Window
         psi.Environment["LARP_CACHE_DIR"] = cacheDir;
         psi.Environment["LARP_DATA_DIR"] = dataDir;
         psi.Environment["LARP_FRAME_RATE"] = fps;
+        if (_optionCombos.TryGetValue("resolution", out var resBox))
+        {
+            var res = SelectedText(resBox);
+            if (!string.IsNullOrWhiteSpace(res) && !string.Equals(res, "default", StringComparison.OrdinalIgnoreCase))
+                psi.Environment["LARP_RESOLUTION"] = res;
+        }
         psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
         psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
         ApplyExtraEnv(psi);
@@ -1509,7 +1510,7 @@ public sealed class DoomsdayWindow : Window
 
     private static Button MakeGhostButton(string text, RoutedEventHandler onClick)
     {
-        var b = new Button { Content = text, Background = Brush("#0F1B13"), Foreground = Brush("#A7F3D0"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = Brush("#225435"), BorderThickness = new Thickness(1) };
+        var b = new Button { Content = text, Background = Brush("#1C0D0D"), Foreground = Brush("#FECACA"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = Brush("#5C1D1D"), BorderThickness = new Thickness(1) };
         b.Click += onClick;
         return b;
     }

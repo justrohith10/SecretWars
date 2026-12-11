@@ -410,20 +410,20 @@ public static class WatchAnalyzer
         string why;
         if (specs.GpuVendor == "NVIDIA")
         {
-            bestBuild = "Doomsday (CNF)";
+            bestBuild = "Vodka (v0.5.4)";
             why = specs.RtxSeries >= 40
-                ? $"Your {specs.GpuName} supports DLSS 3 + Frame Generation + Reflex. Doomsday (CNF) ranks #2 overall on BuildWatch (92%) with native DLSS/FG/Reflex and the most stable pipeline. Runner-up: VIctory-NVIDIA (11.28)."
-                : $"Your {specs.GpuName} ({specs.VramGb:F1} GB VRAM) works best with Doomsday (CNF) using DLSS Upscaling + NVIDIA Reflex. Runner-up: VIctory-NVIDIA (11.28).";
+                ? $"Your {specs.GpuName} supports DLSS 3 + Frame Generation + Reflex. Vodka (v0.5.4) is the #1 Main Build (+27% city CPU speedup & 8 GB VRAM DLSS FG hotfix). Backup: Doomsday (CNF)."
+                : $"Your {specs.GpuName} ({specs.VramGb:F1} GB VRAM) works best with Vodka (v0.5.4) using DLSS + 8 GB VRAM FG fix. Backup: Doomsday (CNF).";
         }
         else if (specs.GpuVendor == "AMD")
         {
-            bestBuild = "LARP-AMD (4.5.1)";
-            why = $"Your {specs.GpuName} works best with LARP-AMD (4.5.1) (RX 6000/9070 XT crash fixes, FSR/XeSS Frame Gen, water & shadow fixes) or Doomsday (CNF).";
+            bestBuild = "Vodka (v0.5.4)";
+            why = $"Your {specs.GpuName} works great with Vodka (v0.5.4) (+27% CPU speedup & FSR/XeSS) or LARP-AMD (4.6.1) (RX 6000/9070 XT crash & water/shadow fixes).";
         }
         else
         {
-            bestBuild = "Foxhound (v0.8.2)";
-            why = "Lightweight runtime with lower memory overhead; use Doomsday (CNF) with 720p + FSR Performance if VRAM is limited.";
+            bestBuild = "Vodka (v0.5.4)";
+            why = "Vodka (v0.5.4) gives the best CPU speedup and memory guard; use 720p + FSR Performance if VRAM is limited.";
         }
         sb.AppendLine($"  ★ Best Suitable Build: {bestBuild}");
         sb.AppendLine($"  {why}");
