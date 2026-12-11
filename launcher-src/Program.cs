@@ -677,6 +677,7 @@ public sealed class DoomsdayWindow : Window
     }
 
     private string SavesSlotDir() => Path.Combine(_root, "data", "7952987A", "saves");
+    private string SavesVodkaSlotDir() => Path.Combine(_root, "data", "7952987A", "saves", "0009000000000001", "00000000-0000-0000-0000-00007952987a");
 
     private static string ComputeContainerFolderName(string containerName)
     {
@@ -736,63 +737,85 @@ public sealed class DoomsdayWindow : Window
     private void FixSaves()
     {
         var slotDir = SavesSlotDir();
+        var vodkaDir = SavesVodkaSlotDir();
         Directory.CreateDirectory(slotDir);
+        Directory.CreateDirectory(vodkaDir);
         BackupSaves(slotDir, "before-fix");
 
         var actions = new List<string>();
-        foreach (var dir in Directory.GetDirectories(slotDir))
+        foreach (var targetRoot in new[] { slotDir, vodkaDir })
         {
-            var name = Path.GetFileName(dir);
-            if (name.EndsWith(".new", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".gone", StringComparison.OrdinalIgnoreCase))
+            foreach (var dir in Directory.GetDirectories(targetRoot))
             {
-                Directory.Delete(dir, true);
-                actions.Add($"Removed stale temp folder: {name}");
-            }
-        }
-
-        foreach (var containerDir in Directory.GetDirectories(slotDir))
-        {
-            foreach (var sub in Directory.GetDirectories(containerDir))
-            {
-                var sn = Path.GetFileName(sub);
-                if (sn.EndsWith(".new", StringComparison.OrdinalIgnoreCase) || sn.EndsWith(".gone", StringComparison.OrdinalIgnoreCase))
+                var name = Path.GetFileName(dir);
+                if (name.EndsWith(".new", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".gone", StringComparison.OrdinalIgnoreCase))
                 {
-                    Directory.Delete(sub, true);
-                    actions.Add($"Removed stale version folder: {Path.GetFileName(containerDir)}\\{sn}");
+                    Directory.Delete(dir, true);
+                    actions.Add($"Removed stale temp folder: {name}");
                 }
             }
 
-            var manifest = Directory.GetFiles(containerDir, "manifest", SearchOption.AllDirectories)
-                .OrderByDescending(f => f)
-                .FirstOrDefault();
-            if (manifest == null) continue;
-
-            var cname = ReadManifestContainerName(manifest);
-            if (string.IsNullOrWhiteSpace(cname)) continue;
-
-            var expectedFolder = ComputeContainerFolderName(cname);
-            var actualFolder = Path.GetFileName(containerDir);
-            if (!string.Equals(actualFolder, expectedFolder, StringComparison.OrdinalIgnoreCase))
+            foreach (var containerDir in Directory.GetDirectories(targetRoot))
             {
-                var target = Path.Combine(slotDir, expectedFolder);
-                if (Directory.Exists(target)) Directory.Delete(target, true);
-                Directory.Move(containerDir, target);
-                actions.Add($"Fixed container hash: {actualFolder} -> {expectedFolder}");
+                var fn = Path.GetFileName(containerDir);
+                if (fn == "0009000000000001") continue;
+
+                foreach (var sub in Directory.GetDirectories(containerDir))
+                {
+                    var sn = Path.GetFileName(sub);
+                    if (sn.EndsWith(".new", StringComparison.OrdinalIgnoreCase) || sn.EndsWith(".gone", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Directory.Delete(sub, true);
+                        actions.Add($"Removed stale version folder: {fn}\\{sn}");
+                    }
+                }
+
+                var manifest = Directory.GetFiles(containerDir, "manifest", SearchOption.AllDirectories)
+                    .OrderByDescending(f => f)
+                    .FirstOrDefault();
+                if (manifest == null) continue;
+
+                var cname = ReadManifestContainerName(manifest);
+                if (string.IsNullOrWhiteSpace(cname)) continue;
+
+                var expectedFolder = ComputeContainerFolderName(cname);
+                if (!string.Equals(fn, expectedFolder, StringComparison.OrdinalIgnoreCase))
+                {
+                    var target = Path.Combine(targetRoot, expectedFolder);
+                    if (Directory.Exists(target)) Directory.Delete(target, true);
+                    Directory.Move(containerDir, target);
+                    actions.Add($"Fixed container hash: {fn} -> {expectedFolder}");
+                }
+            }
+        }
+
+        // Sync containers between Doomsday/LARP root and Vodka XUID/SCID folder if missing in either
+        foreach (var srcDir in Directory.GetDirectories(slotDir))
+        {
+            var name = Path.GetFileName(srcDir);
+            if (!name.Contains('~')) continue;
+            var dstDir = Path.Combine(vodkaDir, name);
+            if (!Directory.Exists(dstDir))
+            {
+                CopyDirectory(srcDir, dstDir);
+                actions.Add($"Synced save to Vodka: {name}");
             }
         }
 
         RefreshSaves();
         var summary = actions.Count > 0 ? string.Join("\n• ", actions) : "All save containers already look healthy (backup created).";
-        MessageBox.Show($"Save check complete:\n\n• {summary}", "Doomsday Save Fix", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show($"Save check complete:\n\n• {summary}", "Secret Wars Save Fix", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ImportSaveZip(string zipPath)
     {
         var slotDir = SavesSlotDir();
+        var vodkaDir = SavesVodkaSlotDir();
         Directory.CreateDirectory(slotDir);
+        Directory.CreateDirectory(vodkaDir);
         BackupSaves(slotDir, "before-import");
 
-        var tmp = Path.Combine(Path.GetTempPath(), "doomsday-save-import-" + Guid.NewGuid().ToString("N")[..8]);
+        var tmp = Path.Combine(Path.GetTempPath(), "secretwars-save-import-" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
             ZipFile.ExtractToDirectory(zipPath, tmp, overwriteFiles: true);
@@ -813,14 +836,18 @@ public sealed class DoomsdayWindow : Window
                 var verName = Path.GetFileName(verDir);
                 if (!Regex.IsMatch(verName, @"^v[1-9][0-9]*$")) verName = "v1";
 
-                var destContainer = Path.Combine(slotDir, ComputeContainerFolderName(cname));
-                if (Directory.Exists(destContainer)) Directory.Delete(destContainer, true);
-                CopyDirectory(verDir, Path.Combine(destContainer, verName));
+                var folder = ComputeContainerFolderName(cname);
+                foreach (var targetRoot in new[] { slotDir, vodkaDir })
+                {
+                    var destContainer = Path.Combine(targetRoot, folder);
+                    if (Directory.Exists(destContainer)) Directory.Delete(destContainer, true);
+                    CopyDirectory(verDir, Path.Combine(destContainer, verName));
+                }
                 imported++;
             }
 
             RefreshSaves();
-            MessageBox.Show($"Imported {imported} save container(s) from:\n{Path.GetFileName(zipPath)}\n\n(Previous saves were backed up in data\\7952987A\\.)", "Save Import Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show($"Imported {imported} save container(s) to Doomsday/LARP and Vodka from:\n{Path.GetFileName(zipPath)}\n\n(Previous saves were backed up in data\\7952987A\\.)", "Save Import Complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -1120,6 +1147,23 @@ public sealed class DoomsdayWindow : Window
         Directory.CreateDirectory(cacheDir);
         Directory.CreateDirectory(dataDir);
         Directory.CreateDirectory(logsDir);
+
+        if (cacheSubdir == "vodka")
+        {
+            var slotDir = SavesSlotDir();
+            var vodkaDir = SavesVodkaSlotDir();
+            Directory.CreateDirectory(vodkaDir);
+            if (Directory.Exists(slotDir))
+            {
+                foreach (var srcDir in Directory.GetDirectories(slotDir))
+                {
+                    var name = Path.GetFileName(srcDir);
+                    if (!name.Contains('~')) continue;
+                    var dstDir = Path.Combine(vodkaDir, name);
+                    if (!Directory.Exists(dstDir)) CopyDirectory(srcDir, dstDir);
+                }
+            }
+        }
 
         var fps = SelectedText(_fpsBox);
         var budget = SelectedText(_budgetBox);
