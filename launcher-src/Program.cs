@@ -751,6 +751,20 @@ public sealed class DoomsdayWindow : Window
         var parent = Directory.GetParent(slotDir)!.FullName;
         var dst = Path.Combine(parent, $"saves-{tag}-{DateTime.Now:yyyyMMdd-HHmmss}");
         CopyDirectory(slotDir, dst);
+
+        // Keep only the 2 newest backup folders so backups never pile up
+        try
+        {
+            var oldBaks = Directory.GetDirectories(parent, "saves-*")
+                .Select(d => new DirectoryInfo(d))
+                .OrderByDescending(d => d.LastWriteTimeUtc)
+                .Skip(2)
+                .ToList();
+            foreach (var old in oldBaks)
+                old.Delete(true);
+        }
+        catch { }
+
         if (notify)
             MessageBox.Show($"Saves backed up to:\n{dst}", "SecretWars Backup", MessageBoxButton.OK, MessageBoxImage.Information);
     }
