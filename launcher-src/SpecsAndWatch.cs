@@ -123,21 +123,23 @@ public static class OptionsCatalog
     public static readonly SettingDef[] All =
     {
         // Picture & Upscaling (F10 Picture)
-        new("resolution", "Resolution", "Picture & DLSS / FSR", new[] { "1280x720", "1664x936", "1920x1080", "2560x1440", "3840x2160" }),
-        new("frame_rate", "Frame-Rate Cap", "Picture & DLSS / FSR", new[] { "30", "40", "60" }),
-        new("stream_budget", "Stream Budget (MB)", "Picture & DLSS / FSR", new[] { "default", "2000", "2500", "3000", "3500" }),
-        new("upscaler", "Upscaler", "Picture & DLSS / FSR", new[] { "off", "dlss", "fsr" }),
-        new("upscaler_mode", "Upscaler Mode", "Picture & DLSS / FSR", new[] { "quality", "balanced", "performance", "ultra performance" }),
-        new("upscaler_sharpening", "Upscaler Sharpening", "Picture & DLSS / FSR", new[] { "off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1" }),
-        new("frame_generation", "Frame Generation", "Picture & DLSS / FSR", new[] { "off", "2x", "3x", "4x" }),
-        new("frame_generator", "Frame Generator", "Picture & DLSS / FSR", new[] { "dlss", "fsr" }),
-        new("reflex", "NVIDIA Reflex", "Picture & DLSS / FSR", new[] { "off", "on", "boost" }),
-        new("texture_detail", "Texture Detail (Mip Drop)", "Picture & DLSS / FSR", new[] { "full", "1 level down", "2 levels down" }),
-        new("scaling_mode", "Title Render Scale", "Picture & DLSS / FSR", new[] { "1/1", "1/2", "2/3", "3/4", "4/5", "5/6", "7/8", "9/10" }),
-        new("taa", "Temporal Anti-Aliasing", "Picture & DLSS / FSR", new[] { "0", "1", "2" }),
-        new("motion_blur", "Motion Blur", "Picture & DLSS / FSR", Switch),
-        new("sync_interval", "V-Sync Interval", "Picture & DLSS / FSR", new[] { "1", "2", "3", "4" }),
-        new("gamma", "Gamma", "Picture & DLSS / FSR", new[] { "10", "12", "14", "15", "16", "18", "20", "22" }),
+        new("resolution", "Resolution", "Picture & DLSS / FSR / XeSS", new[] { "default", "1280x720", "1280x800", "1664x936", "1680x1050", "1920x1080", "1920x1200", "2560x1440", "2560x1600", "3840x2160", "3840x2400" }),
+        new("frame_rate", "Frame-Rate Cap", "Picture & DLSS / FSR / XeSS", new[] { "default", "30", "40", "60" }),
+        new("stream_budget", "Stream Budget (MB)", "Picture & DLSS / FSR / XeSS", new[] { "default", "2000", "2500", "3000", "3500" }),
+        new("upscaler", "Upscaler", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "dlss", "fsr", "xess" }),
+        new("upscaler_mode", "Upscaler Mode (incl. DLAA)", "Picture & DLSS / FSR / XeSS", new[] { "default", "native", "ultra quality", "quality", "balanced", "performance", "ultra performance" }),
+        new("upscaler_sharpening", "Upscaler Sharpening", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1" }),
+        new("frame_generation", "Frame Generation", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "2x", "3x", "4x" }),
+        new("frame_generator", "Frame Generator", "Picture & DLSS / FSR / XeSS", new[] { "default", "dlss", "fsr", "xess" }),
+        new("ray_reconstruction", "DLSS Ray Reconstruction", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "on" }),
+        new("reflex", "NVIDIA Reflex", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "on", "boost" }),
+        new("texture_detail", "Texture Detail (Mip Drop)", "Picture & DLSS / FSR / XeSS", new[] { "default", "full", "1 level down", "2 levels down" }),
+        new("scaling_mode", "Title Render Scale", "Picture & DLSS / FSR / XeSS", new[] { "default", "1/1", "1/2", "2/3", "3/4", "4/5", "5/6", "7/8", "9/10" }),
+        new("taa", "Temporal Anti-Aliasing", "Picture & DLSS / FSR / XeSS", new[] { "default", "0", "1", "2" }),
+        new("motion_blur", "Motion Blur", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "on" }),
+        new("first_person", "First-Person Mode", "Picture & DLSS / FSR / XeSS", new[] { "default", "off", "on" }),
+        new("sync_interval", "V-Sync Interval", "Picture & DLSS / FSR / XeSS", new[] { "default", "1", "2", "3", "4" }),
+        new("gamma", "Gamma", "Picture & DLSS / FSR / XeSS", new[] { "default", "10", "12", "14", "15", "16", "18", "20", "22" }),
 
         // Quality & Tester (F10 Graphics / Tester)
         new("graphics_quality_preset", "Graphics Quality Preset", "Quality & Tester (F10)", new[] { "0", "1", "2", "3" }),
@@ -268,6 +270,92 @@ public static class OptionsCatalog
             ["transfer_queues_enabled"] = "on",
             ["vrs_enabled"] = "on"
         };
+    }
+
+    public static List<SettingDef> GetDynamicSettings(string settingsIniPath)
+    {
+        var result = All.Select(s => new SettingDef(s.Key, s.Label, s.Group, s.Choices.ToArray())).ToList();
+        var byKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < result.Count; i++) byKey[result[i].Key] = i;
+
+        if (!File.Exists(settingsIniPath)) return result;
+
+        string section = "Picture & DLSS / FSR / XeSS";
+        string? pendingLabel = null;
+        string[]? pendingChoices = null;
+
+        foreach (var raw in File.ReadAllLines(settingsIniPath))
+        {
+            var line = raw.Trim();
+            if (string.IsNullOrEmpty(line))
+            {
+                pendingLabel = null;
+                pendingChoices = null;
+                continue;
+            }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                var sec = line[1..^1].Trim();
+                section = sec.Equals("picture", StringComparison.OrdinalIgnoreCase)
+                    ? "Picture & DLSS / FSR / XeSS"
+                    : "Quality & Tester (F10)";
+                pendingLabel = null;
+                pendingChoices = null;
+                continue;
+            }
+            if (line.StartsWith(';') || line.StartsWith('#'))
+            {
+                var c = line.TrimStart(';', '#', ' ');
+                var vm = Regex.Match(c, @"^Values:\s*([^\.]+)", RegexOptions.IgnoreCase);
+                if (vm.Success)
+                {
+                    var parts = vm.Groups[1].Value.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => x.Trim())
+                        .Where(x => !string.IsNullOrEmpty(x) && !x.Contains(" to ", StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                    if (parts.Length >= 2) pendingChoices = parts;
+                }
+                else if (pendingLabel == null && c.Contains('.'))
+                {
+                    var lbl = c[..c.IndexOf('.')].Trim();
+                    if (lbl.Length is >= 2 and <= 42) pendingLabel = lbl;
+                }
+                continue;
+            }
+
+            int eq = line.IndexOf('=');
+            if (eq <= 0) continue;
+            var key = line[..eq].Trim();
+            var val = line[(eq + 1)..].Trim();
+
+            if (byKey.TryGetValue(key, out int existingIdx))
+            {
+                var cur = result[existingIdx];
+                var merged = new List<string>(cur.Choices);
+                if (pendingChoices != null)
+                {
+                    foreach (var ch in pendingChoices)
+                        if (!merged.Contains(ch, StringComparer.OrdinalIgnoreCase)) merged.Add(ch);
+                }
+                if (!string.IsNullOrEmpty(val) && !merged.Contains(val, StringComparer.OrdinalIgnoreCase))
+                    merged.Add(val);
+                result[existingIdx] = cur with { Choices = merged.ToArray() };
+            }
+            else
+            {
+                var label = pendingLabel ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo
+                    .ToTitleCase(key.Replace('_', ' '));
+                var choices = pendingChoices != null ? pendingChoices.ToList() : new List<string> { "default", "off", "on" };
+                if (!string.IsNullOrEmpty(val) && !choices.Contains(val, StringComparer.OrdinalIgnoreCase))
+                    choices.Add(val);
+                byKey[key] = result.Count;
+                result.Add(new SettingDef(key, label, section, choices.ToArray()));
+            }
+            pendingLabel = null;
+            pendingChoices = null;
+        }
+
+        return result;
     }
 
     public static Dictionary<string, string> ReadIni(string path)

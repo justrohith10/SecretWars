@@ -121,6 +121,7 @@ public sealed class DoomsdayWindow : Window
     private readonly TextBox _extraEnvBox = new() { Background = BgDeep, Foreground = TextMain, CaretBrush = AccentLight, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(8), FontFamily = new FontFamily("Consolas"), FontSize = 12, Height = 76, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
     private readonly Dictionary<string, ComboBox> _optionCombos = new(StringComparer.OrdinalIgnoreCase);
+    private readonly StackPanel _dynamicSettingsHost = new();
     private readonly TextBox _watchReportBox = new() { Background = BgDeep, Foreground = Brush("#FEE2E2"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(10), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Height = 190, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _presetStatus = new() { FontSize = 11.5, Foreground = AccentLight, Margin = new Thickness(0, 6, 0, 0) };
 
@@ -452,44 +453,9 @@ public sealed class DoomsdayWindow : Window
         watchCard.Child = ws;
         panel.Children.Add(watchCard);
 
-        // Grouped F10 / options.ini Settings
-        foreach (var grp in OptionsCatalog.All.GroupBy(s => s.Group))
-        {
-            var card = MakeCard(new Thickness(14), new Thickness(0, 0, 0, 10));
-            var cs = new StackPanel();
-            cs.Children.Add(new TextBlock { Text = grp.Key, FontWeight = FontWeights.SemiBold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 8) });
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var items = grp.ToList();
-            int rows = (items.Count + 2) / 3;
-            for (int r = 0; r < rows; r++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            for (int i = 0; i < items.Count; i++)
-            {
-                var def = items[i];
-                var cb = new ComboBox();
-                StyleCombo(cb, def.Choices, 0);
-                cb.SelectionChanged += (_, _) =>
-                {
-                    if (_loading) return;
-                    if (def.Key == "frame_rate") SelectCombo(_fpsBox, SelectedText(cb));
-                    if (def.Key == "stream_budget") SelectCombo(_budgetBox, SelectedText(cb));
-                    if (def.Key == "upscaler") SelectCombo(_upscalerQuickBox, SelectedText(cb));
-                    SaveConfig();
-                };
-                _optionCombos[def.Key] = cb;
-
-                var cell = Labeled(def.Label, cb, i % 3, new Thickness(4, 0, 4, 8));
-                Grid.SetRow(cell, i / 3);
-                grid.Children.Add(cell);
-            }
-            cs.Children.Add(grid);
-            card.Child = cs;
-            panel.Children.Add(card);
-        }
+        // Grouped F10 / settings.ini Settings (dynamically rebuilt from settings.ini)
+        RebuildDynamicSettingsCards();
+        panel.Children.Add(_dynamicSettingsHost);
 
         // Launch Options & Extra Env
         var optCard = MakeCard(new Thickness(14), new Thickness(0, 0, 0, 10));
@@ -624,6 +590,58 @@ public sealed class DoomsdayWindow : Window
         };
         panel.Children.Add(c);
         _viewHelp.Content = panel;
+    }
+
+    private void RebuildDynamicSettingsCards()
+    {
+        _dynamicSettingsHost.Children.Clear();
+        _optionCombos.Clear();
+        var settingsPath = Path.Combine(_root, "data", "7952987A", "settings.ini");
+        var defs = OptionsCatalog.GetDynamicSettings(settingsPath);
+
+        foreach (var grp in defs.GroupBy(s => s.Group))
+        {
+            var card = MakeCard(new Thickness(14), new Thickness(0, 0, 0, 10));
+            var cs = new StackPanel();
+            cs.Children.Add(new TextBlock { Text = grp.Key, FontWeight = FontWeights.SemiBold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 8) });
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var items = grp.ToList();
+            int rows = (items.Count + 2) / 3;
+            for (int r = 0; r < rows; r++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                var def = items[i];
+                var cb = new ComboBox();
+                StyleCombo(cb, def.Choices, 0);
+                cb.SelectionChanged += (_, _) =>
+                {
+                    if (_loading) return;
+                    if (def.Key == "frame_rate") SelectCombo(_fpsBox, SelectedText(cb));
+                    if (def.Key == "stream_budget") SelectCombo(_budgetBox, SelectedText(cb));
+                    if (def.Key == "upscaler") SelectCombo(_upscalerQuickBox, SelectedText(cb));
+                    SaveConfig();
+                };
+                _optionCombos[def.Key] = cb;
+
+                var cell = Labeled(def.Label, cb, i % 3, new Thickness(4, 0, 4, 8));
+                Grid.SetRow(cell, i / 3);
+                grid.Children.Add(cell);
+            }
+            cs.Children.Add(grid);
+            card.Child = cs;
+            _dynamicSettingsHost.Children.Add(card);
+        }
+    }
+
+    private void RebuildAndReloadSettings()
+    {
+        RebuildDynamicSettingsCards();
+        LoadConfig();
     }
 
     private void SetSelectedBuild(int idx)
@@ -921,6 +939,7 @@ public sealed class DoomsdayWindow : Window
         }
         if (tab == "Saves") RefreshSaves();
         if (tab == "Compare") RefreshCompareView();
+        if (tab == "Settings") RebuildAndReloadSettings();
     }
 
     private void LoadConfig()
@@ -948,19 +967,20 @@ public sealed class DoomsdayWindow : Window
             var settingsDict = OptionsCatalog.ReadIni(settingsPath);
             var optionsDict = OptionsCatalog.ReadIni(Path.Combine(_root, "options.ini"));
             var defaults = OptionsCatalog.GetDefaultOptions();
-            foreach (var def in OptionsCatalog.All)
+            foreach (var kv in _optionCombos)
             {
-                if (_optionCombos.TryGetValue(def.Key, out var cb))
-                {
-                    string val;
-                    if (settingsDict.TryGetValue(def.Key, out var sv) && !string.Equals(sv, "default", StringComparison.OrdinalIgnoreCase))
-                        val = sv;
-                    else if (optionsDict.TryGetValue(def.Key, out var ov) && !string.Equals(ov, "default", StringComparison.OrdinalIgnoreCase))
-                        val = ov;
-                    else
-                        val = defaults.TryGetValue(def.Key, out var dv) ? dv : def.Choices[0];
-                    SelectCombo(cb, val);
-                }
+                var key = kv.Key;
+                var cb = kv.Value;
+                string val;
+                if (settingsDict.TryGetValue(key, out var sv))
+                    val = sv;
+                else if (optionsDict.TryGetValue(key, out var ov))
+                    val = ov;
+                else if (defaults.TryGetValue(key, out var dv))
+                    val = dv;
+                else
+                    val = "default";
+                SelectCombo(cb, val);
             }
             if (optionsDict.TryGetValue("frame_rate", out var fr)) SelectCombo(_fpsBox, fr);
             if (optionsDict.TryGetValue("stream_budget", out var sb)) SelectCombo(_budgetBox, sb);
@@ -1048,6 +1068,7 @@ public sealed class DoomsdayWindow : Window
         BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
         RefreshBuildCards();
         SetSelectedBuild(_selectedBuildIndex);
+        RebuildAndReloadSettings();
         _updQuickBtn.Visibility = Visibility.Collapsed;
         _statusText.Text = "Data, cache & saves stored locally in this launcher folder";
         MessageBox.Show($"Update check complete:\n\n• {result}", "SecretWars Updater", MessageBoxButton.OK, MessageBoxImage.Information);
