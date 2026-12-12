@@ -764,13 +764,15 @@ public sealed class DoomsdayWindow : Window
             CopyDirectory(dir, Path.Combine(dst, Path.GetFileName(dir)));
     }
 
-    private void FixSaves()
+    private void FixSaves() => RepairSavesInternal(silent: false);
+
+    private void RepairSavesInternal(bool silent)
     {
         var slotDir = SavesSlotDir();
         var vodkaDir = SavesVodkaSlotDir();
         Directory.CreateDirectory(slotDir);
         Directory.CreateDirectory(vodkaDir);
-        BackupSaves(slotDir, "before-fix");
+        if (!silent) BackupSaves(slotDir, "before-fix");
 
         var actions = new List<string>();
         foreach (var targetRoot in new[] { slotDir, vodkaDir })
@@ -793,14 +795,28 @@ public sealed class DoomsdayWindow : Window
                 foreach (var sub in Directory.GetDirectories(containerDir))
                 {
                     var sn = Path.GetFileName(sub);
-                    if (sn.EndsWith(".new", StringComparison.OrdinalIgnoreCase) || sn.EndsWith(".gone", StringComparison.OrdinalIgnoreCase))
+                    if (sn.EndsWith(".new", StringComparison.OrdinalIgnoreCase)
+                        || sn.EndsWith(".gone", StringComparison.OrdinalIgnoreCase)
+                        || Regex.IsMatch(sn, @"^[0-9a-f]{8}-[0-9a-f]{4}-", RegexOptions.IgnoreCase))
                     {
                         Directory.Delete(sub, true);
-                        actions.Add($"Removed stale version folder: {fn}\\{sn}");
+                        actions.Add($"Removed stale/nested folder: {fn}\\{sn}");
+                        continue;
+                    }
+                    if (Regex.IsMatch(sn, @"^v\d+$", RegexOptions.IgnoreCase))
+                    {
+                        var mfCheck = Path.Combine(sub, "manifest");
+                        if (!File.Exists(mfCheck) || new FileInfo(mfCheck).Length == 0)
+                        {
+                            Directory.Delete(sub, true);
+                            actions.Add($"Removed incomplete version folder: {fn}\\{sn}");
+                        }
                     }
                 }
 
-                var manifest = Directory.GetFiles(containerDir, "manifest", SearchOption.AllDirectories)
+                var manifest = Directory.GetDirectories(containerDir)
+                    .Select(d => Path.Combine(d, "manifest"))
+                    .Where(File.Exists)
                     .OrderByDescending(f => f)
                     .FirstOrDefault();
                 if (manifest == null) continue;
@@ -819,22 +835,52 @@ public sealed class DoomsdayWindow : Window
             }
         }
 
-        // Sync containers between Doomsday/LARP root and Vodka XUID/SCID folder if missing in either
-        foreach (var srcDir in Directory.GetDirectories(slotDir))
+        // Sync newest container version between SecretWars root and Vodka XUID/SCID folder
+        var allNames = Directory.GetDirectories(slotDir).Select(Path.GetFileName)
+            .Concat(Directory.GetDirectories(vodkaDir).Select(Path.GetFileName))
+            .Where(n => !string.IsNullOrEmpty(n) && n!.Contains('~'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var name in allNames)
         {
-            var name = Path.GetFileName(srcDir);
-            if (!name.Contains('~')) continue;
-            var dstDir = Path.Combine(vodkaDir, name);
-            if (!Directory.Exists(dstDir))
+            var a = Path.Combine(slotDir, name!);
+            var b = Path.Combine(vodkaDir, name!);
+            bool hasA = Directory.Exists(a) && Directory.GetDirectories(a, "v*").Length > 0;
+            bool hasB = Directory.Exists(b) && Directory.GetDirectories(b, "v*").Length > 0;
+            if (hasA && !hasB)
             {
-                CopyDirectory(srcDir, dstDir);
+                CopyDirectory(a, b);
                 actions.Add($"Synced save to Vodka: {name}");
+            }
+            else if (hasB && !hasA)
+            {
+                CopyDirectory(b, a);
+                actions.Add($"Synced save to SecretWars: {name}");
+            }
+            else if (hasA && hasB)
+            {
+                var ta = Directory.GetDirectories(a, "v*").Max(d => new DirectoryInfo(d).LastWriteTimeUtc);
+                var tb = Directory.GetDirectories(b, "v*").Max(d => new DirectoryInfo(d).LastWriteTimeUtc);
+                if (tb > ta.AddSeconds(2))
+                {
+                    Directory.Delete(a, true);
+                    CopyDirectory(b, a);
+                }
+                else if (ta > tb.AddSeconds(2))
+                {
+                    Directory.Delete(b, true);
+                    CopyDirectory(a, b);
+                }
             }
         }
 
-        RefreshSaves();
-        var summary = actions.Count > 0 ? string.Join("\n• ", actions) : "All save containers already look healthy (backup created).";
-        MessageBox.Show($"Save check complete:\n\n• {summary}", "Secret Wars Save Fix", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (!silent)
+        {
+            RefreshSaves();
+            var summary = actions.Count > 0 ? string.Join("\n• ", actions) : "All save containers already look healthy (backup created).";
+            MessageBox.Show($"Save check complete:\n\n• {summary}", "SecretWars Save Fix", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     private void ImportSaveZip(string zipPath)
@@ -1126,6 +1172,7 @@ public sealed class DoomsdayWindow : Window
 
     private void LaunchSelected()
     {
+        RepairSavesInternal(silent: true);
         int idx = _selectedBuildIndex;
         _activeSessionBuild = BuildNames[idx];
         _activeSessionStartUtc = DateTime.UtcNow;
@@ -1322,6 +1369,7 @@ public sealed class DoomsdayWindow : Window
                 lock (lockObj) { logWriter.Dispose(); }
                 Dispatcher.Invoke(() =>
                 {
+                    RepairSavesInternal(silent: true);
                     ImportPlayLogAsSession();
                     RefreshState();
                     if (_viewCompare.Visibility == Visibility.Visible) RefreshCompareView();
