@@ -105,8 +105,11 @@ public sealed class DoomsdayWindow : Window
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = TextMuted, Margin = new Thickness(0, 8, 0, 0) };
 
     private readonly Button[] _buildCardBtns = new Button[BuildNames.Length];
+    private readonly TextBlock[] _buildTitleBlocks = new TextBlock[BuildNames.Length];
+    private readonly TextBlock[] _buildBadgeBlocks = new TextBlock[BuildNames.Length];
     private readonly Button _playBtn;
     private readonly Button _stopBtn;
+    private Button _updQuickBtn = null!;
 
     private readonly ComboBox _runtimeBox = new();
     private readonly ComboBox _consoleBox = new();
@@ -223,6 +226,7 @@ public sealed class DoomsdayWindow : Window
             var ver = BuildUpdater.LoadVersions(_root);
             BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
             BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+            RefreshBuildCards();
             LoadConfig();
             ImportPlayLogIfMissing();
             ShowTab("Home");
@@ -230,6 +234,7 @@ public sealed class DoomsdayWindow : Window
             _timer.Tick += (_, _) => RefreshState();
             _timer.Start();
             RefreshState();
+            _ = SilentCheckUpdatesAsync();
         };
     }
 
@@ -254,8 +259,12 @@ public sealed class DoomsdayWindow : Window
             buildGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             int idx = i;
             var cardStack = new StackPanel();
-            cardStack.Children.Add(new TextBlock { Text = BuildNames[i], FontWeight = FontWeights.Bold, FontSize = 11.5, Foreground = TextMain, TextTrimming = TextTrimming.CharacterEllipsis });
-            cardStack.Children.Add(new TextBlock { Text = BuildBadges[i], FontSize = 9.5, Foreground = TextMuted, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            var titleTb = new TextBlock { Text = BuildNames[i], FontWeight = FontWeights.Bold, FontSize = 11.5, Foreground = TextMain, TextTrimming = TextTrimming.CharacterEllipsis };
+            var badgeTb = new TextBlock { Text = BuildBadges[i], FontSize = 9.5, Foreground = TextMuted, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            _buildTitleBlocks[i] = titleTb;
+            _buildBadgeBlocks[i] = badgeTb;
+            cardStack.Children.Add(titleTb);
+            cardStack.Children.Add(badgeTb);
 
             var b = new Button
             {
@@ -278,13 +287,15 @@ public sealed class DoomsdayWindow : Window
         _stopBtn.Margin = new Thickness(0, 0, 10, 0);
         var fixQuick = MakeGhostButton("Fix Saves", (_, _) => FixSaves()); fixQuick.Margin = new Thickness(0, 0, 8, 0);
         var prepQuick = MakeGhostButton("Pre-Compile Shaders", (_, _) => PrecompileSelected()); prepQuick.Margin = new Thickness(0, 0, 8, 0);
-        var updQuick = MakeGhostButton("Update", (_, _) => _ = CheckAndUpdateBuildsAsync()); updQuick.Margin = new Thickness(0, 0, 8, 0);
+        _updQuickBtn = MakePrimaryButton("Update Available", (_, _) => _ = CheckAndUpdateBuildsAsync());
+        _updQuickBtn.Margin = new Thickness(0, 0, 8, 0);
+        _updQuickBtn.Visibility = Visibility.Collapsed;
         var cmpQuick = MakeGhostButton("Compare", (_, _) => ShowTab("Compare"));
         btnRow.Children.Add(_playBtn);
         btnRow.Children.Add(_stopBtn);
         btnRow.Children.Add(fixQuick);
         btnRow.Children.Add(prepQuick);
-        btnRow.Children.Add(updQuick);
+        btnRow.Children.Add(_updQuickBtn);
         btnRow.Children.Add(cmpQuick);
         hs.Children.Add(btnRow);
         hs.Children.Add(_statusText);
@@ -572,10 +583,12 @@ public sealed class DoomsdayWindow : Window
         Grid.SetRow(_savesList, 2);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-        var bFix = MakePrimaryButton("Fix", (_, _) => FixSaves()); bFix.Margin = new Thickness(0, 0, 8, 0);
+        var bLoad = MakePrimaryButton("Load Save", (_, _) => LoadSelectedSave()); bLoad.Margin = new Thickness(0, 0, 8, 0);
+        var bFix = MakeGhostButton("Fix", (_, _) => FixSaves()); bFix.Margin = new Thickness(0, 0, 8, 0);
         var bBak = MakeGhostButton("Backup", (_, _) => BackupSaves(SavesSlotDir(), "manual-backup", notify: true)); bBak.Margin = new Thickness(0, 0, 8, 0);
         var bRef = MakeGhostButton("Refresh", (_, _) => RefreshSaves()); bRef.Margin = new Thickness(0, 0, 8, 0);
         var bOpen = MakeGhostButton("Open Folder", (_, _) => OpenFolder(@"data\7952987A\saves"));
+        row.Children.Add(bLoad);
         row.Children.Add(bFix);
         row.Children.Add(bBak);
         row.Children.Add(bRef);
@@ -607,7 +620,7 @@ public sealed class DoomsdayWindow : Window
                 "5. If the game cannot save, click Fix Saves (Home) or Fix (Saves) to repair save container hashes.\n" +
                 "6. Drag & drop any save .zip onto the Saves tab to install it automatically.\n\n" +
                 "In-game hotkeys:\n" +
-                "• Vodka / Doomsday / LARP: F9 = Performance Panel · F10 = Settings Menu"
+                "• Vodka / SecretWars: F9 = Performance Panel · F10 = Settings Menu"
         };
         panel.Children.Add(c);
         _viewHelp.Content = panel;
@@ -721,7 +734,7 @@ public sealed class DoomsdayWindow : Window
         var dst = Path.Combine(parent, $"saves-{tag}-{DateTime.Now:yyyyMMdd-HHmmss}");
         CopyDirectory(slotDir, dst);
         if (notify)
-            MessageBox.Show($"Saves backed up to:\n{dst}", "Doomsday Backup", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show($"Saves backed up to:\n{dst}", "SecretWars Backup", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private static void CopyDirectory(string src, string dst)
@@ -888,7 +901,7 @@ public sealed class DoomsdayWindow : Window
             }
         }
         if (notifyIfMissing)
-            MessageBox.Show("Could not auto-find game_scarlett_master.exe. Please click Browse... and select it.", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Could not auto-find game_scarlett_master.exe. Please click Browse... and select it.", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ShowTab(string tab)
@@ -992,6 +1005,35 @@ public sealed class DoomsdayWindow : Window
         File.WriteAllText(Path.Combine(_root, "extra-env.txt"), _extraEnvBox.Text.Trim());
     }
 
+    private void RefreshBuildCards()
+    {
+        for (int i = 0; i < BuildNames.Length; i++)
+        {
+            if (_buildTitleBlocks[i] != null) _buildTitleBlocks[i].Text = BuildNames[i];
+            if (i < _runtimeBox.Items.Count && _runtimeBox.Items[i] is ComboBoxItem cbi)
+                cbi.Content = BuildNames[i];
+        }
+        _playBtn.Content = $"PLAY · {BuildNames[_selectedBuildIndex]}";
+        UpdateSubtitle();
+    }
+
+    private async System.Threading.Tasks.Task SilentCheckUpdatesAsync()
+    {
+        var (hasUpdate, msg) = await BuildUpdater.CheckOnlyAsync(_root);
+        Dispatcher.Invoke(() =>
+        {
+            if (hasUpdate)
+            {
+                _updQuickBtn.Content = string.IsNullOrWhiteSpace(msg) ? "Update Available" : msg;
+                _updQuickBtn.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _updQuickBtn.Visibility = Visibility.Collapsed;
+            }
+        });
+    }
+
     private async System.Threading.Tasks.Task CheckAndUpdateBuildsAsync()
     {
         if (_gameProc != null && !_gameProc.HasExited)
@@ -1004,7 +1046,9 @@ public sealed class DoomsdayWindow : Window
         var ver = BuildUpdater.LoadVersions(_root);
         BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
         BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+        RefreshBuildCards();
         SetSelectedBuild(_selectedBuildIndex);
+        _updQuickBtn.Visibility = Visibility.Collapsed;
         _statusText.Text = "Data, cache & saves stored locally in this launcher folder";
         MessageBox.Show($"Update check complete:\n\n• {result}", "SecretWars Updater", MessageBoxButton.OK, MessageBoxImage.Information);
     }
@@ -1078,12 +1122,12 @@ public sealed class DoomsdayWindow : Window
         var titleExe = Path.Combine(gameDir, "game_scarlett_master.exe");
         if (!File.Exists(titleExe))
         {
-            MessageBox.Show("game_scarlett_master.exe not found. Please click Browse... on Home to select your GTA VI folder.", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("game_scarlett_master.exe not found. Please click Browse... on Home to select your GTA VI folder.", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (!File.Exists(hostExe))
         {
-            MessageBox.Show($"Runtime not found:\n{hostExe}", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Runtime not found:\n{hostExe}", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -1134,14 +1178,14 @@ public sealed class DoomsdayWindow : Window
         var titleExe = Path.Combine(gameDir, "game_scarlett_master.exe");
         if (!File.Exists(titleExe))
         {
-            MessageBox.Show("game_scarlett_master.exe not found. Please click Browse... on Home to select your GTA VI folder.", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("game_scarlett_master.exe not found. Please click Browse... on Home to select your GTA VI folder.", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var hostExe = Path.Combine(_bin, exeName);
         if (!File.Exists(hostExe))
         {
-            MessageBox.Show($"Executable not found:\n{hostExe}", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Executable not found:\n{hostExe}", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -1270,7 +1314,7 @@ public sealed class DoomsdayWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed to start:\n{ex.Message}", "Doomsday Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Failed to start:\n{ex.Message}", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1516,15 +1560,124 @@ public sealed class DoomsdayWindow : Window
         catch { }
     }
 
+    private readonly List<string> _saveEntryPaths = new();
+
     private void RefreshSaves()
     {
         _savesList.Items.Clear();
-        var dir = SavesSlotDir();
-        if (!Directory.Exists(dir)) { _savesList.Items.Add("No save containers found yet."); return; }
-        foreach (var d in Directory.GetDirectories(dir))
+        _saveEntryPaths.Clear();
+
+        var slotDir = SavesSlotDir();
+        var vodkaDir = SavesVodkaSlotDir();
+        var dataRoot = Path.Combine(_root, "data", "7952987A");
+
+        if (Directory.Exists(slotDir))
         {
-            var info = new DirectoryInfo(d);
-            _savesList.Items.Add($"{info.Name}   (modified {info.LastWriteTime:yyyy-MM-dd HH:mm})");
+            foreach (var d in Directory.GetDirectories(slotDir))
+            {
+                var info = new DirectoryInfo(d);
+                if (info.Name == "0009000000000001") continue;
+                _savesList.Items.Add($"[Active] {info.Name}   (modified {info.LastWriteTime:yyyy-MM-dd HH:mm})");
+                _saveEntryPaths.Add(d);
+            }
+        }
+        if (Directory.Exists(vodkaDir))
+        {
+            foreach (var d in Directory.GetDirectories(vodkaDir))
+            {
+                var info = new DirectoryInfo(d);
+                _savesList.Items.Add($"[Vodka]  {info.Name}   (modified {info.LastWriteTime:yyyy-MM-dd HH:mm})");
+                _saveEntryPaths.Add(d);
+            }
+        }
+        if (Directory.Exists(dataRoot))
+        {
+            foreach (var d in Directory.GetDirectories(dataRoot, "saves-*").OrderByDescending(x => x))
+            {
+                var info = new DirectoryInfo(d);
+                _savesList.Items.Add($"[Backup] {info.Name}   ({info.LastWriteTime:yyyy-MM-dd HH:mm})");
+                _saveEntryPaths.Add(d);
+            }
+            foreach (var z in Directory.GetFiles(dataRoot, "*.zip", SearchOption.AllDirectories))
+            {
+                var info = new FileInfo(z);
+                _savesList.Items.Add($"[Zip]    {info.Name}   ({info.LastWriteTime:yyyy-MM-dd HH:mm})");
+                _saveEntryPaths.Add(z);
+            }
+        }
+
+        if (_savesList.Items.Count == 0)
+            _savesList.Items.Add("No save containers found yet. Drag & drop a save .zip above.");
+    }
+
+    private void LoadSelectedSave()
+    {
+        int idx = _savesList.SelectedIndex;
+        if (idx < 0 || idx >= _saveEntryPaths.Count)
+        {
+            MessageBox.Show("Select a save, backup, or .zip from the list first, then click Load Save.", "SecretWars Saves", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var path = _saveEntryPaths[idx];
+        var slotDir = SavesSlotDir();
+        var vodkaDir = SavesVodkaSlotDir();
+        Directory.CreateDirectory(slotDir);
+        Directory.CreateDirectory(vodkaDir);
+
+        if (File.Exists(path) && path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            ImportSaveZip(path);
+        }
+        else if (Directory.Exists(path))
+        {
+            BackupSaves(slotDir, "before-load");
+            var name = Path.GetFileName(path);
+            if (name.StartsWith("saves-", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var c in Directory.GetDirectories(path))
+                {
+                    var cname = Path.GetFileName(c);
+                    if (!cname.Contains('~')) continue;
+                    foreach (var rootTarget in new[] { slotDir, vodkaDir })
+                    {
+                        var dst = Path.Combine(rootTarget, cname);
+                        if (Directory.Exists(dst)) Directory.Delete(dst, true);
+                        CopyDirectory(c, dst);
+                    }
+                }
+            }
+            else if (name.Contains('~'))
+            {
+                foreach (var rootTarget in new[] { slotDir, vodkaDir })
+                {
+                    var dst = Path.Combine(rootTarget, name);
+                    if (!string.Equals(Path.GetFullPath(path), Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (Directory.Exists(dst)) Directory.Delete(dst, true);
+                        CopyDirectory(path, dst);
+                    }
+                }
+            }
+            RefreshSaves();
+        }
+
+        if (_gameProc != null && !_gameProc.HasExited)
+        {
+            var res = MessageBox.Show(
+                "Save applied for both Vodka and SecretWars!\n\nYour game is currently running in the background. Restart it now so it loads this save immediately?",
+                "SecretWars Saves",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (res == MessageBoxResult.Yes)
+            {
+                StopGame();
+                LaunchSelected();
+            }
+        }
+        else
+        {
+            MessageBox.Show("Save loaded and synced to both Vodka and SecretWars! Click PLAY to start with this save.", "SecretWars Saves", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 

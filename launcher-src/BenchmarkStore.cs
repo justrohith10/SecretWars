@@ -118,7 +118,10 @@ public static class BenchmarkStore
     public static List<BuildCompareSummary> Summarize(List<SessionRecord> records)
     {
         return records
-            .Where(r => !string.IsNullOrWhiteSpace(r.BuildName) && r.AvgFps > 0)
+            .Where(r => !string.IsNullOrWhiteSpace(r.BuildName)
+                && r.AvgFps > 0
+                && (r.BuildName.StartsWith("Vodka", StringComparison.OrdinalIgnoreCase)
+                    || r.BuildName.StartsWith("SecretWars", StringComparison.OrdinalIgnoreCase)))
             .GroupBy(r => r.BuildName)
             .Select(g =>
             {

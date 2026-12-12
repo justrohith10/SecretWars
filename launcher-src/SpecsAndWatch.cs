@@ -470,6 +470,43 @@ public static class BuildUpdater
         catch { }
     }
 
+    public static async Task<(bool HasUpdate, string Message)> CheckOnlyAsync(string root)
+    {
+        var state = LoadVersions(root);
+        var updates = new List<string>();
+        try
+        {
+            var json = await Http.GetStringAsync("https://api.github.com/repos/skuza-oss/vodka/releases/latest");
+            using var doc = JsonDocument.Parse(json);
+            var latest = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            if (!string.IsNullOrWhiteSpace(latest) && !string.Equals(latest, state.VodkaVersion, StringComparison.OrdinalIgnoreCase))
+                updates.Add($"Vodka {latest}");
+        }
+        catch { }
+
+        try
+        {
+            var json = await Http.GetStringAsync("https://git.larpcity.xyz/api/v1/repos/larpcity/larp/releases?limit=15");
+            using var doc = JsonDocument.Parse(json);
+            foreach (var rel in doc.RootElement.EnumerateArray())
+            {
+                var tag = rel.GetProperty("tag_name").GetString() ?? "";
+                if (tag.Contains("linux", StringComparison.OrdinalIgnoreCase)
+                    || tag.Contains("arc", StringComparison.OrdinalIgnoreCase)
+                    || tag.Contains("amd", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(tag) && !string.Equals(tag, state.SecretWarsVersion, StringComparison.OrdinalIgnoreCase))
+                    updates.Add($"SecretWars {tag}");
+                break;
+            }
+        }
+        catch { }
+
+        return updates.Count > 0
+            ? (true, "Update: " + string.Join(" · ", updates))
+            : (false, "");
+    }
+
     public static async Task<string> CheckAndUpdateAsync(string root, string binDir, Action<string> onProgress)
     {
         var state = LoadVersions(root);
