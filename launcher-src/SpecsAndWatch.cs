@@ -521,8 +521,9 @@ public static class WatchAnalyzer
 
 public sealed class BuildVersionsState
 {
-    public string VodkaVersion { get; set; } = "v0.5.5";
+    public string VodkaVersion { get; set; } = "v0.6.1";
     public string SecretWarsVersion { get; set; } = "v1.3.1-rc.4";
+    public string YotikzVersion { get; set; } = "v3.1";
 }
 
 public static class BuildUpdater
@@ -587,6 +588,16 @@ public static class BuildUpdater
                     updates.Add($"SecretWars {tag}");
                 break;
             }
+        }
+        catch { }
+
+        try
+        {
+            var json = await Http.GetStringAsync("https://api.github.com/repos/Kosko4578/yotikz/releases/latest");
+            using var doc = JsonDocument.Parse(json);
+            var latest = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            if (!string.IsNullOrWhiteSpace(latest) && !string.Equals(latest, state.YotikzVersion, StringComparison.OrdinalIgnoreCase))
+                updates.Add($"Yotikz {latest}");
         }
         catch { }
 
@@ -751,6 +762,66 @@ public static class BuildUpdater
         catch (Exception ex)
         {
             notes.Add($"SecretWars check failed: {ex.Message}");
+        }
+
+        // 3. Check Kosko4578/yotikz latest
+        try
+        {
+            onProgress("Checking Yotikz updates...");
+            var json = await Http.GetStringAsync("https://api.github.com/repos/Kosko4578/yotikz/releases/latest");
+            using var doc = JsonDocument.Parse(json);
+            var latestTag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            if (!string.IsNullOrWhiteSpace(latestTag) && !string.Equals(latestTag, state.YotikzVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                string? zipUrl = null;
+                foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+                {
+                    var name = a.GetProperty("name").GetString() ?? "";
+                    if (name.EndsWith("-windows-x64.zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        zipUrl = a.GetProperty("browser_download_url").GetString();
+                        break;
+                    }
+                }
+                if (!string.IsNullOrEmpty(zipUrl))
+                {
+                    onProgress($"Downloading Yotikz {latestTag}...");
+                    var tmpZip = Path.Combine(Path.GetTempPath(), "sw-yotikz-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+                    var tmpExt = Path.Combine(Path.GetTempPath(), "sw-yotikz-ext-" + Guid.NewGuid().ToString("N")[..8]);
+                    try
+                    {
+                        var bytes = await Http.GetByteArrayAsync(zipUrl);
+                        await File.WriteAllBytesAsync(tmpZip, bytes);
+                        System.IO.Compression.ZipFile.ExtractToDirectory(tmpZip, tmpExt, true);
+
+                        var yd = Path.Combine(binDir, "yotikz");
+                        Directory.CreateDirectory(yd);
+                        var srcBin = Path.Combine(tmpExt, "bin");
+                        if (Directory.Exists(srcBin)) CopyDir(srcBin, yd);
+                        foreach (var f in new[] { "CREDITS.md", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md" })
+                        {
+                            var sf = Path.Combine(tmpExt, f);
+                            if (File.Exists(sf)) File.Copy(sf, Path.Combine(yd, f), true);
+                        }
+                        notes.Add($"Updated Yotikz: {state.YotikzVersion} -> {latestTag} (cache & saves preserved)");
+                        state.YotikzVersion = latestTag;
+                        anyUpdated = true;
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
+                        try { if (Directory.Exists(tmpExt)) Directory.Delete(tmpExt, true); } catch { }
+                    }
+                }
+            }
+            else
+            {
+                notes.Add($"Yotikz is up to date ({state.YotikzVersion})");
+            }
+        }
+        catch (Exception ex)
+        {
+            notes.Add($"Yotikz check failed: {ex.Message}");
         }
 
         if (anyUpdated) SaveVersions(root, state);

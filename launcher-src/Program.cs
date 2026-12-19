@@ -64,18 +64,21 @@ public sealed class DoomsdayWindow : Window
 
     private static readonly string[] BuildNames =
     {
-        "Vodka (v0.5.5)",
-        "SecretWars (LarpCity 1.3.1)"
+        "Vodka (v0.6.1)",
+        "SecretWars (v1.3.1-rc.4)",
+        "Yotikz (v3.1)"
     };
     private static readonly string[] BuildBadges =
     {
         "Main · Warm Pipeline · DLSS FG",
-        "secretwars.exe · LarpCity v1.3.1-rc.4"
+        "secretwars.exe · LarpCity",
+        "8GB GPU + 16GB RAM · Issue #11 Fix"
     };
     private static readonly Color[] SeriesColors =
     {
         Color.FromRgb(239, 68, 68),
-        Color.FromRgb(56, 189, 248)
+        Color.FromRgb(56, 189, 248),
+        Color.FromRgb(251, 146, 60)
     };
 
     private readonly string _root;
@@ -227,6 +230,7 @@ public sealed class DoomsdayWindow : Window
             var ver = BuildUpdater.LoadVersions(_root);
             BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
             BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+            BuildNames[2] = $"Yotikz ({ver.YotikzVersion})";
             RefreshBuildCards();
             LoadConfig();
             ImportPlayLogIfMissing();
@@ -579,7 +583,7 @@ public sealed class DoomsdayWindow : Window
             FontSize = 13,
             LineHeight = 22,
             Text =
-                "1. Pick a build on Home: Vodka (v0.5.4, Main) or SecretWars (LarpCity v1.3.1-rc.4, secretwars.exe).\n" +
+                "1. Pick a build on Home: Vodka (Main), SecretWars (LarpCity), or Yotikz (8 GB GPU / 16 GB RAM).\n" +
                 "2. Select your GTA VI folder containing game_scarlett_master.exe (Browse... or Auto-Find).\n" +
                 "3. Open Settings to configure all F10 DLSS / FSR / Frame Gen / Quality options, click Optimized for your PC, or check live PortWatch & BuildWatch rankings.\n" +
                 "4. Play different builds and open Compare to view per-build FPS averages, min/max, and graphs.\n" +
@@ -1126,6 +1130,7 @@ public sealed class DoomsdayWindow : Window
         var ver = BuildUpdater.LoadVersions(_root);
         BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
         BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+        BuildNames[2] = $"Yotikz ({ver.YotikzVersion})";
         RefreshBuildCards();
         SetSelectedBuild(_selectedBuildIndex);
         RebuildAndReloadSettings();
@@ -1145,6 +1150,11 @@ public sealed class DoomsdayWindow : Window
         if (!File.Exists(Path.Combine(gameDir, "game_scarlett_master.exe")))
         {
             MessageBox.Show("Select your GTA VI folder first.", "Secret Wars Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_selectedBuildIndex == 2)
+        {
+            MessageBox.Show("Yotikz compiles shaders automatically on first launch (no separate prepare-shaders command).", "SecretWars Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         (string exeRel, string cacheSub) = _selectedBuildIndex switch
@@ -1192,7 +1202,8 @@ public sealed class DoomsdayWindow : Window
         _activeSessionStartUtc = DateTime.UtcNow;
 
         if (idx == 0) LaunchLarp(Path.Combine("vodka", "vodka.exe"), "vodka");
-        else LaunchLarp("secretwars.exe", "secretwars");
+        else if (idx == 1) LaunchLarp("secretwars.exe", "secretwars");
+        else LaunchLarp(Path.Combine("yotikz", "yotikz.exe"), "yotikz");
     }
 
     private void LaunchVictory(string hostExe, bool isFoxhound)
@@ -1324,33 +1335,37 @@ public sealed class DoomsdayWindow : Window
         {
             FileName = hostExe,
             Arguments = args,
-            WorkingDirectory = _root,
+            WorkingDirectory = cacheSubdir == "yotikz" ? Path.Combine(_bin, "yotikz") : _root,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList())
+        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase) || k.StartsWith("YOTIKZ_", StringComparison.OrdinalIgnoreCase)).ToList())
             psi.Environment.Remove(k);
 
         psi.Environment["PATH"] = _bin + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
-        psi.Environment["LARP_CACHE_DIR"] = cacheDir;
-        psi.Environment["LARP_DATA_DIR"] = dataDir;
-        psi.Environment["LARP_FRAME_RATE"] = fps;
+        string prefix = cacheSubdir == "yotikz" ? "YOTIKZ" : "LARP";
+        psi.Environment[$"{prefix}_CACHE_DIR"] = cacheDir;
+        psi.Environment[$"{prefix}_DATA_DIR"] = dataDir;
+        psi.Environment[$"{prefix}_FRAME_RATE"] = fps;
         if (_optionCombos.TryGetValue("resolution", out var resBox))
         {
             var res = SelectedText(resBox);
             if (!string.IsNullOrWhiteSpace(res) && !string.Equals(res, "default", StringComparison.OrdinalIgnoreCase))
-                psi.Environment["LARP_RESOLUTION"] = res;
+                psi.Environment[$"{prefix}_RESOLUTION"] = res;
         }
-        psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
-        psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
-        var slDir = Path.Combine(_bin, "vodka", "streamline");
-        if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
-            psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
-        var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
-        if (File.Exists(mfgDll))
-            psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
+        psi.Environment[$"{prefix}_DLSS_PATH"] = Path.Combine(_bin, "dlss");
+        psi.Environment[$"{prefix}_FSR_PATH"] = Path.Combine(_bin, "fsr");
+        if (cacheSubdir != "yotikz")
+        {
+            var slDir = Path.Combine(_bin, "vodka", "streamline");
+            if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
+                psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
+            var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
+            if (File.Exists(mfgDll))
+                psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
+        }
         ApplyExtraEnv(psi);
         StartLoggedProcess(psi);
     }

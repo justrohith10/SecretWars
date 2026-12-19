@@ -121,7 +121,8 @@ public static class BenchmarkStore
             .Where(r => !string.IsNullOrWhiteSpace(r.BuildName)
                 && r.AvgFps > 0
                 && (r.BuildName.StartsWith("Vodka", StringComparison.OrdinalIgnoreCase)
-                    || r.BuildName.StartsWith("SecretWars", StringComparison.OrdinalIgnoreCase)))
+                    || r.BuildName.StartsWith("SecretWars", StringComparison.OrdinalIgnoreCase)
+                    || r.BuildName.StartsWith("Yotikz", StringComparison.OrdinalIgnoreCase)))
             .GroupBy(r => r.BuildName)
             .Select(g =>
             {
