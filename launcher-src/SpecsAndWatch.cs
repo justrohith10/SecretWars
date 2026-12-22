@@ -523,7 +523,7 @@ public sealed class BuildVersionsState
 {
     public string VodkaVersion { get; set; } = "v0.6.1";
     public string SecretWarsVersion { get; set; } = "v1.3.1-rc.4";
-    public string YotikzVersion { get; set; } = "v3.1";
+    public string LmbVersion { get; set; } = "v0.8.1";
 }
 
 public static class BuildUpdater
@@ -593,11 +593,11 @@ public static class BuildUpdater
 
         try
         {
-            var json = await Http.GetStringAsync("https://api.github.com/repos/Kosko4578/yotikz/releases/latest");
+            var json = await Http.GetStringAsync("https://api.github.com/repos/larp-more-better/larp-more-better/releases/latest");
             using var doc = JsonDocument.Parse(json);
             var latest = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            if (!string.IsNullOrWhiteSpace(latest) && !string.Equals(latest, state.YotikzVersion, StringComparison.OrdinalIgnoreCase))
-                updates.Add($"Yotikz {latest}");
+            if (!string.IsNullOrWhiteSpace(latest) && !string.Equals(latest, state.LmbVersion, StringComparison.OrdinalIgnoreCase))
+                updates.Add($"larp-more-better {latest}");
         }
         catch { }
 
@@ -764,47 +764,56 @@ public static class BuildUpdater
             notes.Add($"SecretWars check failed: {ex.Message}");
         }
 
-        // 3. Check Kosko4578/yotikz latest
+        // 3. Check larp-more-better/larp-more-better latest
         try
         {
-            onProgress("Checking Yotikz updates...");
-            var json = await Http.GetStringAsync("https://api.github.com/repos/Kosko4578/yotikz/releases/latest");
+            onProgress("Checking larp-more-better updates...");
+            var json = await Http.GetStringAsync("https://api.github.com/repos/larp-more-better/larp-more-better/releases/latest");
             using var doc = JsonDocument.Parse(json);
             var latestTag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            if (!string.IsNullOrWhiteSpace(latestTag) && !string.Equals(latestTag, state.YotikzVersion, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(latestTag) && !string.Equals(latestTag, state.LmbVersion, StringComparison.OrdinalIgnoreCase))
             {
                 string? zipUrl = null;
                 foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
                 {
                     var name = a.GetProperty("name").GetString() ?? "";
-                    if (name.EndsWith("-windows-x64.zip", StringComparison.OrdinalIgnoreCase))
+                    if (name.StartsWith("LarpMoreBetter-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     {
-                        zipUrl = a.GetProperty("browser_download_url").GetString();
-                        break;
+                        if (name.Contains("dropin", StringComparison.OrdinalIgnoreCase)) { zipUrl = a.GetProperty("browser_download_url").GetString(); break; }
+                        zipUrl ??= a.GetProperty("browser_download_url").GetString();
                     }
                 }
                 if (!string.IsNullOrEmpty(zipUrl))
                 {
-                    onProgress($"Downloading Yotikz {latestTag}...");
-                    var tmpZip = Path.Combine(Path.GetTempPath(), "sw-yotikz-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
-                    var tmpExt = Path.Combine(Path.GetTempPath(), "sw-yotikz-ext-" + Guid.NewGuid().ToString("N")[..8]);
+                    onProgress($"Downloading larp-more-better {latestTag}...");
+                    var tmpZip = Path.Combine(Path.GetTempPath(), "sw-lmb-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+                    var tmpExt = Path.Combine(Path.GetTempPath(), "sw-lmb-ext-" + Guid.NewGuid().ToString("N")[..8]);
                     try
                     {
                         var bytes = await Http.GetByteArrayAsync(zipUrl);
                         await File.WriteAllBytesAsync(tmpZip, bytes);
                         System.IO.Compression.ZipFile.ExtractToDirectory(tmpZip, tmpExt, true);
 
-                        var yd = Path.Combine(binDir, "yotikz");
-                        Directory.CreateDirectory(yd);
-                        var srcBin = Path.Combine(tmpExt, "bin");
-                        if (Directory.Exists(srcBin)) CopyDir(srcBin, yd);
-                        foreach (var f in new[] { "CREDITS.md", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md" })
+                        var ld = Path.Combine(binDir, "lmb");
+                        Directory.CreateDirectory(ld);
+                        var inner = Directory.GetDirectories(tmpExt).FirstOrDefault(d => Directory.Exists(Path.Combine(d, "bin"))) ?? tmpExt;
+                        var srcBin = Directory.Exists(Path.Combine(inner, "bin")) ? Path.Combine(inner, "bin") : inner;
+
+                        foreach (var f in new[] { "larp.exe", "BUILD.txt", "version.json", "SHA256SUMS.txt" })
                         {
-                            var sf = Path.Combine(tmpExt, f);
-                            if (File.Exists(sf)) File.Copy(sf, Path.Combine(yd, f), true);
+                            var sf = Path.Combine(srcBin, f);
+                            if (File.Exists(sf)) File.Copy(sf, Path.Combine(ld, f), true);
                         }
-                        notes.Add($"Updated Yotikz: {state.YotikzVersion} -> {latestTag} (cache & saves preserved)");
-                        state.YotikzVersion = latestTag;
+                        if (File.Exists(Path.Combine(inner, "README.txt")))
+                            File.Copy(Path.Combine(inner, "README.txt"), Path.Combine(ld, "README.txt"), true);
+
+                        foreach (var d in new[] { "D3D12", "shader-replace", "presets", "legal", "xess", "streamline" })
+                        {
+                            var sd = Path.Combine(srcBin, d);
+                            if (Directory.Exists(sd)) CopyDir(sd, Path.Combine(ld, d));
+                        }
+                        notes.Add($"Updated larp-more-better: {state.LmbVersion} -> {latestTag} (cache & saves preserved)");
+                        state.LmbVersion = latestTag;
                         anyUpdated = true;
                     }
                     finally
@@ -816,12 +825,12 @@ public static class BuildUpdater
             }
             else
             {
-                notes.Add($"Yotikz is up to date ({state.YotikzVersion})");
+                notes.Add($"larp-more-better is up to date ({state.LmbVersion})");
             }
         }
         catch (Exception ex)
         {
-            notes.Add($"Yotikz check failed: {ex.Message}");
+            notes.Add($"larp-more-better check failed: {ex.Message}");
         }
 
         if (anyUpdated) SaveVersions(root, state);

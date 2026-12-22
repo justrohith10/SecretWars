@@ -122,7 +122,7 @@ public static class BenchmarkStore
                 && r.AvgFps > 0
                 && (r.BuildName.StartsWith("Vodka", StringComparison.OrdinalIgnoreCase)
                     || r.BuildName.StartsWith("SecretWars", StringComparison.OrdinalIgnoreCase)
-                    || r.BuildName.StartsWith("Yotikz", StringComparison.OrdinalIgnoreCase)))
+                    || r.BuildName.StartsWith("larp-more-better", StringComparison.OrdinalIgnoreCase)))
             .GroupBy(r => r.BuildName)
             .Select(g =>
             {
