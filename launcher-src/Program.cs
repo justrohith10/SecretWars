@@ -50,35 +50,35 @@ public static class Program
 
 public sealed class DoomsdayWindow : Window
 {
-    private static readonly Brush BgDeep = Brush("#070505");
-    private static readonly Brush BgSide = Brush("#0E0707");
-    private static readonly Brush BgCard = Brush("#150B0B");
-    private static readonly Brush BgInputDark = Brush("#1F0F0F");
-    private static readonly Brush BgComboLight = Brush("#FEE2E2");
-    private static readonly Brush TextBlack = Brush("#080505");
-    private static readonly Brush BorderGreen = Brush("#4A1818");
-    private static readonly Brush AccentGreen = Brush("#EF4444");
-    private static readonly Brush AccentLight = Brush("#F87171");
-    private static readonly Brush TextMain = Brush("#F8E8E8");
-    private static readonly Brush TextMuted = Brush("#B08A8A");
+    private static readonly Brush BgDeep = Brush("#F6F5F1");
+    private static readonly Brush BgSide = Brush("#EFECE4");
+    private static readonly Brush BgCard = Brush("#FFFFFF");
+    private static readonly Brush BgInputDark = Brush("#F2EFE8");
+    private static readonly Brush BgComboLight = Brush("#FFF8E6");
+    private static readonly Brush TextBlack = Brush("#1A1508");
+    private static readonly Brush BorderGreen = Brush("#D9CEB2");
+    private static readonly Brush AccentGreen = Brush("#C89B2B");
+    private static readonly Brush AccentLight = Brush("#9A7214");
+    private static readonly Brush TextMain = Brush("#1C1917");
+    private static readonly Brush TextMuted = Brush("#6B6459");
 
     private static readonly string[] BuildNames =
     {
-        "Vodka (v0.6.1)",
-        "SecretWars (v1.3.1-rc.4)",
+        "Vodka Continued (1.1.2)",
+        "VIctory Suspect (v2.4.0)",
         "larp-more-better (v0.8.1)"
     };
     private static readonly string[] BuildBadges =
     {
-        "Main · Warm Pipeline · DLSS FG",
-        "secretwars.exe · LarpCity",
-        "RenoDX HDR · Beer RR · XeSS 3"
+        "Main · +4% CPU · MFG 1.8.1",
+        "NVIDIA Edition · DLSSNR + XeSS",
+        "RenoDX HDR · Beer RR · CAS"
     };
     private static readonly Color[] SeriesColors =
     {
-        Color.FromRgb(239, 68, 68),
-        Color.FromRgb(56, 189, 248),
-        Color.FromRgb(251, 146, 60)
+        Color.FromRgb(200, 155, 43),
+        Color.FromRgb(37, 99, 235),
+        Color.FromRgb(220, 38, 38)
     };
 
     private readonly string _root;
@@ -125,7 +125,7 @@ public sealed class DoomsdayWindow : Window
 
     private readonly Dictionary<string, ComboBox> _optionCombos = new(StringComparer.OrdinalIgnoreCase);
     private readonly StackPanel _dynamicSettingsHost = new();
-    private readonly TextBox _watchReportBox = new() { Background = BgDeep, Foreground = Brush("#FEE2E2"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(10), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Height = 190, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly TextBox _watchReportBox = new() { Background = BgInputDark, Foreground = TextMain, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(10), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Height = 190, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _presetStatus = new() { FontSize = 11.5, Foreground = AccentLight, Margin = new Thickness(0, 6, 0, 0) };
 
     private readonly TextBlock _statFps = new() { Text = "–", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = AccentLight, Margin = new Thickness(0, 3, 0, 0) };
@@ -138,8 +138,8 @@ public sealed class DoomsdayWindow : Window
     private readonly Canvas _lineChartCanvas = new() { Height = 210, Background = BgDeep };
     private readonly TextBlock _compareSummaryText = new() { FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
 
-    private readonly TextBox _fullLogBox = new() { Background = BgDeep, Foreground = Brush("#FECACA"), BorderBrush = BorderGreen, BorderThickness = new Thickness(1), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, IsReadOnly = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap };
-    private readonly ListBox _savesList = new() { Background = BgDeep, Foreground = TextMain, BorderBrush = BorderGreen, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
+    private readonly TextBox _fullLogBox = new() { Background = BgCard, Foreground = TextMain, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, IsReadOnly = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap };
+    private readonly ListBox _savesList = new() { Background = BgCard, Foreground = TextMain, BorderBrush = BorderGreen, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
 
     public DoomsdayWindow()
     {
@@ -149,7 +149,7 @@ public sealed class DoomsdayWindow : Window
         _benchPath = Path.Combine(_root, "logs", "benchmarks.json");
         _specs = PcSpecs.Detect();
 
-        Title = "SECRET WARS LAUNCHER";
+        Title = "SECRET WARS LAUNCHER · v2.0";
         Width = 980;
         Height = 680;
         MinWidth = 860;
@@ -159,7 +159,7 @@ public sealed class DoomsdayWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI");
 
-        _playBtn = MakePrimaryButton("PLAY · Vodka (v0.5.5)", (_, _) => LaunchSelected());
+        _playBtn = MakePrimaryButton("PLAY · Vodka Continued (1.1.2)", (_, _) => LaunchSelected());
         _stopBtn = MakeStopButton("Close Game", (_, _) => StopGame());
         _stopBtn.IsEnabled = false;
 
@@ -180,7 +180,7 @@ public sealed class DoomsdayWindow : Window
         var sideDock = new DockPanel();
 
         var brandRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 6, 20) };
-        var badge = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Brush("#2B0E0E"), BorderBrush = AccentGreen, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 10, 0) };
+        var badge = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Brush("#FFF8E6"), BorderBrush = AccentGreen, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 10, 0) };
         badge.Child = new TextBlock { Text = "S", FontWeight = FontWeights.ExtraBold, FontSize = 15, Foreground = AccentLight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var brandTxt = new StackPanel();
         brandTxt.Children.Add(new TextBlock { Text = "SECRET WARS", FontWeight = FontWeights.ExtraBold, FontSize = 14.5, Foreground = AccentGreen });
@@ -228,8 +228,8 @@ public sealed class DoomsdayWindow : Window
         Loaded += (_, _) =>
         {
             var ver = BuildUpdater.LoadVersions(_root);
-            BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
-            BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+            BuildNames[0] = $"Vodka Continued ({ver.VodkaContinuedVersion.Replace("vodka-continued-", "")})";
+            BuildNames[1] = $"VIctory Suspect ({ver.SuspectVersion})";
             BuildNames[2] = $"larp-more-better ({ver.LmbVersion})";
             RefreshBuildCards();
             LoadConfig();
@@ -508,7 +508,7 @@ public sealed class DoomsdayWindow : Window
 
         var dropZone = new Border
         {
-            Background = Brush("#140A0A"),
+            Background = Brush("#FAF6EA"),
             BorderBrush = AccentGreen,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
@@ -519,7 +519,7 @@ public sealed class DoomsdayWindow : Window
         };
         var dzStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         dzStack.Children.Add(new TextBlock { Text = "Drag & Drop Save .zip Here (or click to browse)", FontWeight = FontWeights.Bold, FontSize = 13.5, Foreground = AccentLight, HorizontalAlignment = HorizontalAlignment.Center });
-        dzStack.Children.Add(new TextBlock { Text = "Automatically backs up current saves, fixes folder hashes, and installs the save into this build", FontSize = 11.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+        dzStack.Children.Add(new TextBlock { Text = "Automatically backs up current saves, fixes folder hashes, and installs the save into all builds", FontSize = 11.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
         dropZone.Child = dzStack;
 
         dropZone.DragEnter += (_, e) =>
@@ -527,15 +527,15 @@ public sealed class DoomsdayWindow : Window
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effects = DragDropEffects.Copy;
-                dropZone.Background = Brush("#291212");
+                dropZone.Background = Brush("#F3E7C3");
             }
             else e.Effects = DragDropEffects.None;
             e.Handled = true;
         };
-        dropZone.DragLeave += (_, _) => dropZone.Background = Brush("#140A0A");
+        dropZone.DragLeave += (_, _) => dropZone.Background = Brush("#FAF6EA");
         dropZone.Drop += (_, e) =>
         {
-            dropZone.Background = Brush("#140A0A");
+            dropZone.Background = Brush("#FAF6EA");
             if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
             {
                 var zip = files.FirstOrDefault(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
@@ -583,7 +583,7 @@ public sealed class DoomsdayWindow : Window
             FontSize = 13,
             LineHeight = 22,
             Text =
-                "1. Pick a build on Home: Vodka (Main), SecretWars (LarpCity), or larp-more-better (RenoDX / Beer RR).\n" +
+                "1. Pick a build on Home: Vodka Continued (1.1.2, Main), VIctory Suspect (v2.4.0), or larp-more-better (v0.8.1).\n" +
                 "2. Select your GTA VI folder containing game_scarlett_master.exe (Browse... or Auto-Find).\n" +
                 "3. Open Settings to configure all F10 DLSS / FSR / Frame Gen / Quality options, click Optimized for your PC, or check live PortWatch & BuildWatch rankings.\n" +
                 "4. Play different builds and open Compare to view per-build FPS averages, min/max, and graphs.\n" +
@@ -660,7 +660,7 @@ public sealed class DoomsdayWindow : Window
             var b = _buildCardBtns[i];
             if (b == null) continue;
             bool sel = i == idx;
-            b.Background = sel ? Brush("#381414") : BgInputDark;
+            b.Background = sel ? Brush("#FFF5D6") : BgInputDark;
             b.BorderBrush = sel ? AccentLight : BorderGreen;
         }
         UpdateSubtitle();
@@ -790,6 +790,15 @@ public sealed class DoomsdayWindow : Window
         var vodkaDir = SavesVodkaSlotDir();
         Directory.CreateDirectory(slotDir);
         Directory.CreateDirectory(vodkaDir);
+        try
+        {
+            foreach (var f in Directory.GetFiles(slotDir, "*", SearchOption.AllDirectories))
+            {
+                var attr = File.GetAttributes(f);
+                if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, attr & ~FileAttributes.ReadOnly);
+            }
+        }
+        catch { }
         if (!silent) BackupSaves(slotDir, "before-fix");
 
         var actions = new List<string>();
@@ -998,7 +1007,7 @@ public sealed class DoomsdayWindow : Window
         foreach (var b in _navBtns)
         {
             bool active = string.Equals(b.Content as string, tab, StringComparison.Ordinal);
-            b.Background = active ? Brush("#2B1111") : Brushes.Transparent;
+            b.Background = active ? Brush("#F3E7C3") : Brushes.Transparent;
             b.Foreground = active ? AccentLight : TextMuted;
         }
         if (tab == "Saves") RefreshSaves();
@@ -1128,8 +1137,8 @@ public sealed class DoomsdayWindow : Window
         _statusText.Text = "Checking for latest Vodka & SecretWars updates...";
         var result = await BuildUpdater.CheckAndUpdateAsync(_root, _bin, msg => Dispatcher.Invoke(() => _statusText.Text = msg));
         var ver = BuildUpdater.LoadVersions(_root);
-        BuildNames[0] = $"Vodka ({ver.VodkaVersion})";
-        BuildNames[1] = $"SecretWars ({ver.SecretWarsVersion})";
+        BuildNames[0] = $"Vodka Continued ({ver.VodkaContinuedVersion.Replace("vodka-continued-", "")})";
+        BuildNames[1] = $"VIctory Suspect ({ver.SuspectVersion})";
         BuildNames[2] = $"larp-more-better ({ver.LmbVersion})";
         RefreshBuildCards();
         SetSelectedBuild(_selectedBuildIndex);
@@ -1154,8 +1163,8 @@ public sealed class DoomsdayWindow : Window
         }
         (string exeRel, string cacheSub) = _selectedBuildIndex switch
         {
-            0 => (Path.Combine("vodka", "vodka.exe"), "vodka"),
-            1 => ("secretwars.exe", "secretwars"),
+            0 => (Path.Combine("vodka-continued", "vodka-continued.exe"), "vodka-continued"),
+            1 => (Path.Combine("suspect", "victory-suspect.exe"), "suspect"),
             _ => (Path.Combine("lmb", "larp.exe"), "larp-more-better")
         };
         var hostExe = Path.Combine(_bin, exeRel);
@@ -1163,22 +1172,24 @@ public sealed class DoomsdayWindow : Window
 
         var cacheDir = Path.Combine(_root, "cache", cacheSub);
         Directory.CreateDirectory(cacheDir);
+        string prepCmd = _selectedBuildIndex == 1 ? $"precompile" : $"prepare-shaders --pipelines \"{gameDir}\"";
         var psi = new ProcessStartInfo
         {
             FileName = hostExe,
-            Arguments = $"prepare-shaders --pipelines \"{gameDir}\"",
-            WorkingDirectory = _root,
+            Arguments = prepCmd,
+            WorkingDirectory = Path.GetDirectoryName(hostExe)!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
         psi.Environment["PATH"] = _bin + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
-        psi.Environment["LARP_GAME_DIR"] = gameDir;
-        psi.Environment["LARP_CACHE_DIR"] = cacheDir;
-        psi.Environment["LARP_DATA_DIR"] = Path.Combine(_root, "data");
-        psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
-        psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
+        string prefix = _selectedBuildIndex == 1 ? "SUSPECT" : "LARP";
+        psi.Environment[$"{prefix}_GAME_DIR"] = gameDir;
+        psi.Environment[$"{prefix}_CACHE_DIR"] = cacheDir;
+        psi.Environment[$"{prefix}_DATA_DIR"] = Path.Combine(_root, "data");
+        psi.Environment[$"{prefix}_DLSS_PATH"] = Path.Combine(_bin, "dlss");
+        psi.Environment[$"{prefix}_FSR_PATH"] = Path.Combine(_bin, "fsr");
         var slDir = Path.Combine(_bin, "vodka", "streamline");
         if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
             psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
@@ -1197,8 +1208,8 @@ public sealed class DoomsdayWindow : Window
         _activeSessionBuild = BuildNames[idx];
         _activeSessionStartUtc = DateTime.UtcNow;
 
-        if (idx == 0) LaunchLarp(Path.Combine("vodka", "vodka.exe"), "vodka");
-        else if (idx == 1) LaunchLarp("secretwars.exe", "secretwars");
+        if (idx == 0) LaunchLarp(Path.Combine("vodka-continued", "vodka-continued.exe"), "vodka-continued");
+        else if (idx == 1) LaunchLarp(Path.Combine("suspect", "victory-suspect.exe"), "suspect");
         else LaunchLarp(Path.Combine("lmb", "larp.exe"), "larp-more-better");
     }
 
@@ -1331,35 +1342,34 @@ public sealed class DoomsdayWindow : Window
         {
             FileName = hostExe,
             Arguments = args,
-            WorkingDirectory = cacheSubdir == "larp-more-better" ? Path.Combine(_bin, "lmb") : _root,
+            WorkingDirectory = Path.GetDirectoryName(hostExe)!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList())
+        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase) || k.StartsWith("SUSPECT_", StringComparison.OrdinalIgnoreCase)).ToList())
             psi.Environment.Remove(k);
 
         psi.Environment["PATH"] = _bin + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
-        psi.Environment["LARP_CACHE_DIR"] = cacheDir;
-        psi.Environment["LARP_DATA_DIR"] = dataDir;
-        psi.Environment["LARP_FRAME_RATE"] = fps;
+        string prefix = cacheSubdir == "suspect" ? "SUSPECT" : "LARP";
+        psi.Environment[$"{prefix}_CACHE_DIR"] = cacheDir;
+        psi.Environment[$"{prefix}_DATA_DIR"] = dataDir;
+        psi.Environment[$"{prefix}_FRAME_RATE"] = fps;
         if (_optionCombos.TryGetValue("resolution", out var resBox))
         {
             var res = SelectedText(resBox);
             if (!string.IsNullOrWhiteSpace(res) && !string.Equals(res, "default", StringComparison.OrdinalIgnoreCase))
-                psi.Environment["LARP_RESOLUTION"] = res;
+                psi.Environment[$"{prefix}_RESOLUTION"] = res;
         }
-        psi.Environment["LARP_DLSS_PATH"] = Path.Combine(_bin, "dlss");
-        psi.Environment["LARP_FSR_PATH"] = Path.Combine(_bin, "fsr");
-        var slDir = cacheSubdir == "larp-more-better"
-            ? Path.Combine(_bin, "lmb", "streamline")
-            : Path.Combine(_bin, "vodka", "streamline");
-        if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
-            psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
-        var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
+        var buildDir = Path.GetDirectoryName(hostExe)!;
+        psi.Environment[$"{prefix}_DLSS_PATH"] = Directory.Exists(Path.Combine(buildDir, "dlss")) ? Path.Combine(buildDir, "dlss") : Path.Combine(_bin, "dlss");
+        psi.Environment[$"{prefix}_FSR_PATH"] = Directory.Exists(Path.Combine(buildDir, "fsr")) ? Path.Combine(buildDir, "fsr") : Path.Combine(_bin, "fsr");
+        if (Directory.Exists(Path.Combine(buildDir, "streamline")))
+            psi.Environment[$"{prefix}_STREAMLINE_DIR"] = Path.Combine(buildDir, "streamline");
+        var mfgDll = Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll");
         if (File.Exists(mfgDll))
-            psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
+            psi.Environment[$"{prefix}_MFG_UNLOCKER"] = mfgDll;
         ApplyExtraEnv(psi);
         StartLoggedProcess(psi);
     }
@@ -1605,8 +1615,8 @@ public sealed class DoomsdayWindow : Window
         bool running = _gameProc != null && !_gameProc.HasExited;
         _playBtn.IsEnabled = !running;
         _stopBtn.IsEnabled = running;
-        _stopBtn.Foreground = running ? Brush("#FCA5A5") : Brush("#94A3B8");
-        _stopBtn.BorderBrush = running ? Brush("#DC2626") : Brush("#334155");
+        _stopBtn.Foreground = running ? Brush("#B91C1C") : TextMuted;
+        _stopBtn.BorderBrush = running ? Brush("#DC2626") : BorderGreen;
         _heroEyebrow.Text = running ? "RUNNING" : "READY TO PLAY";
         _statusDot.Fill = running ? AccentLight : AccentGreen;
         _statusText.Text = running
@@ -1871,14 +1881,14 @@ public sealed class DoomsdayWindow : Window
 
     private static Button MakeGhostButton(string text, RoutedEventHandler onClick)
     {
-        var b = new Button { Content = text, Background = Brush("#1C0D0D"), Foreground = Brush("#FECACA"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = Brush("#5C1D1D"), BorderThickness = new Thickness(1) };
+        var b = new Button { Content = text, Background = Brush("#FBF7EB"), Foreground = Brush("#7C580B"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = Brush("#D4AF37"), BorderThickness = new Thickness(1) };
         b.Click += onClick;
         return b;
     }
 
     private static Button MakeStopButton(string text, RoutedEventHandler onClick)
     {
-        var b = new Button { Content = text, Background = Brush("#1A0D0E"), Foreground = Brush("#94A3B8"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = Brush("#334155"), BorderThickness = new Thickness(1) };
+        var b = new Button { Content = text, Background = Brush("#FEF2F2"), Foreground = Brush("#6B6459"), FontWeight = FontWeights.SemiBold, FontSize = 12, Padding = new Thickness(13, 7, 13, 7), BorderBrush = BorderGreen, BorderThickness = new Thickness(1) };
         b.Click += onClick;
         return b;
     }

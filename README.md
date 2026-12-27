@@ -1,23 +1,18 @@
-# SecretWars — GTA VI PC Multi-Build Launcher
+# SecretWars v2.0.0 — White & Gold Edition
 
-> **Name Change Notice:** This project was previously named **Doomsday**. We renamed the repository, folder, launcher (`SecretWarsLauncher.exe`), and branding to **SecretWars** because another project already uses the name *Doomsday*.
+**SecretWars v2.0.0** features a **White & Gold (Kintsugi)** desktop UI and bundles the top 3 Windows builds:
 
-**SecretWars** is a portable, red-and-black multi-build launcher for running GTA VI (Xbox Series) on Windows PC, bundling **Vodka (v0.6.1)**, **SecretWars (`bin\secretwars.exe`, LarpCity `v1.3.1-rc.4`)**, and **larp-more-better (`v0.8.1`)**.
-
-## Bundled Builds (Isolated Per-Build Caches, Shared Saves)
-1. **Vodka (`v0.6.1`)** — Main build (`bin\vodka\vodka.exe`, `cache\vodka`): Warm Pipeline Manifest, +27% city CPU speedup, 8 GB VRAM DLSS Frame Gen hotfix + NVIDIA Streamline + MFG-Unlocker.
-2. **SecretWars (`LarpCity v1.3.1-rc.4`)** — (`bin\secretwars.exe`, `cache\secretwars`): Latest `git.larpcity.xyz/larpcity/larp` Windows NVIDIA build.
+1. **Vodka Continued (`1.1.2`)** — Main build (`bin\vodka-continued\vodka-continued.exe`, `cache\vodka-continued`): CPU optimizations, MFG-Unlocker, Streamline FG, and optional Native renderer.
+2. **VIctory Suspect (`v2.4.0 · NVIDIA Edition`)** — (`bin\suspect\victory-suspect.exe`, `cache\suspect`): mimalloc-v3, DLSS + DLSSNR, Streamline, and Intel XeSS.
 3. **larp-more-better (`v0.8.1`)** — (`bin\lmb\larp.exe`, `cache\larp-more-better`): RenoDX HDR, Beer weather & RR, Streamline FG, XeSS 3.0.2, and CAS sharpening.
 
 ## Features
-- **In-Launcher Updater:** Automatically checks for updates on startup and shows **Update Available** when a newer Vodka, SecretWars, or larp-more-better release is out (preserves `cache\` and `data\`).
-- **Pre-Compile Shaders:** Multi-core `prepare-shaders --pipelines` warm-up directly from Home before playing.
-- **Automatic Save Repair & Load Save:** Auto-repairs containers before every launch and after every exit, syncs across builds, and supports Drag & Drop `.zip` save import.
+- **Permanent Save & Autosave Repair:** Converts junctioned save paths into a real writable directory, clears read-only flags, removes stale `.new`/`.gone` and incomplete version folders automatically before every launch and after every exit, and includes **Fix Saves** / **Load Save** / **Drag & Drop `.zip` import**.
+- **In-Launcher Updater:** Automatically checks for updates on startup (`ClemEsBot1/vodka-continued`, `DKSus17/Suspect`, `larp-more-better/larp-more-better`) and shows **Update Available** only when a newer release is out.
 - **Full F10 Graphics & DLSS/FSR Settings:** Dynamically reads `data\7952987A\settings.ini` with **Default** and **Optimized (Auto-Detect PC)** presets.
-- **PortWatch & BuildWatch Live Advisor + Compare Tab:** Live rankings, PC suitability recommendations, and per-build FPS comparison charts.
+- **Compare Tab & PortWatch/BuildWatch Advisor:** Per-build FPS/frametime graphs and hardware-matched recommendations.
 
 ## Credits
-- [skuza-oss/vodka](https://github.com/skuza-oss/vodka)
-- [larpcity/larp](https://git.larpcity.xyz/larpcity/larp)
-- [larp-more-better/larp-more-better](https://github.com/larp-more-better/larp-more-better)
-- NVIDIA DLSS, AMD FidelityFX FSR, Intel XeSS.
+- [ClemEsBot1/vodka-continued](https://codefloe.com/ClemEsBot1/vodka-continued) (`1.1.2`)
+- [DKSus17/Suspect](https://github.com/DKSus17/Suspect) (`v2.4.0`)
+- [larp-more-better/larp-more-better](https://github.com/larp-more-better/larp-more-better) (`v0.8.1`)
