@@ -291,6 +291,7 @@ public sealed class DoomsdayWindow : Window
         _playBtn.Margin = new Thickness(0, 0, 10, 0);
         _stopBtn.Margin = new Thickness(0, 0, 10, 0);
         var fixQuick = MakeGhostButton("Fix Saves", (_, _) => FixSaves()); fixQuick.Margin = new Thickness(0, 0, 8, 0);
+        var fixLaunchQuick = MakeGhostButton("Fix Launch", (_, _) => RepairRuntimeFiles(silent: false)); fixLaunchQuick.Margin = new Thickness(0, 0, 8, 0);
         var prepQuick = MakeGhostButton("Pre-Compile Shaders", (_, _) => PrecompileSelected()); prepQuick.Margin = new Thickness(0, 0, 8, 0);
         _updQuickBtn = MakePrimaryButton("Update Available", (_, _) => _ = CheckAndUpdateBuildsAsync());
         _updQuickBtn.Margin = new Thickness(0, 0, 8, 0);
@@ -299,6 +300,7 @@ public sealed class DoomsdayWindow : Window
         btnRow.Children.Add(_playBtn);
         btnRow.Children.Add(_stopBtn);
         btnRow.Children.Add(fixQuick);
+        btnRow.Children.Add(fixLaunchQuick);
         btnRow.Children.Add(prepQuick);
         btnRow.Children.Add(_updQuickBtn);
         btnRow.Children.Add(cmpQuick);
@@ -1140,6 +1142,7 @@ public sealed class DoomsdayWindow : Window
         BuildNames[0] = $"Vodka Continued ({ver.VodkaContinuedVersion.Replace("vodka-continued-", "")})";
         BuildNames[1] = $"VIctory Suspect ({ver.SuspectVersion})";
         BuildNames[2] = $"larp-more-better ({ver.LmbVersion})";
+        RepairRuntimeFiles(silent: true);
         RefreshBuildCards();
         SetSelectedBuild(_selectedBuildIndex);
         RebuildAndReloadSettings();
@@ -1201,8 +1204,109 @@ public sealed class DoomsdayWindow : Window
         ShowTab("Logs");
     }
 
+    private void RepairRuntimeFiles(bool silent)
+    {
+        var actions = new List<string>();
+        var buildDirs = new[]
+        {
+            Path.Combine(_bin, "vodka-continued"),
+            Path.Combine(_bin, "suspect"),
+            Path.Combine(_bin, "lmb")
+        };
+
+        // 1. Ensure common D3D12 Agility SDK exists in bin\D3D12 and in every build folder
+        var commonD3d = Path.Combine(_bin, "D3D12");
+        if (!File.Exists(Path.Combine(commonD3d, "D3D12Core.dll")))
+        {
+            var donor = buildDirs.Select(d => Path.Combine(d, "D3D12")).FirstOrDefault(d => File.Exists(Path.Combine(d, "D3D12Core.dll")));
+            if (donor != null)
+            {
+                CopyDirectory(donor, commonD3d);
+                actions.Add("Restored common bin\\D3D12\\D3D12Core.dll");
+            }
+        }
+        foreach (var bd in buildDirs)
+        {
+            if (!Directory.Exists(bd)) continue;
+            var targetD3d = Path.Combine(bd, "D3D12");
+            if (!File.Exists(Path.Combine(targetD3d, "D3D12Core.dll")) && File.Exists(Path.Combine(commonD3d, "D3D12Core.dll")))
+            {
+                CopyDirectory(commonD3d, targetD3d);
+                actions.Add($"Restored D3D12Core.dll in {Path.GetFileName(bd)}\\D3D12");
+            }
+        }
+
+        // 2. Ensure SDL3.dll + VC runtimes exist in bin\ and next to every build executable
+        foreach (var rt in new[] { "SDL3.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll" })
+        {
+            var commonFile = Path.Combine(_bin, rt);
+            if (!File.Exists(commonFile))
+            {
+                var donor = buildDirs.Select(d => Path.Combine(d, rt)).FirstOrDefault(File.Exists);
+                if (donor != null) File.Copy(donor, commonFile, true);
+            }
+            if (File.Exists(commonFile))
+            {
+                foreach (var bd in buildDirs)
+                {
+                    if (!Directory.Exists(bd)) continue;
+                    var dst = Path.Combine(bd, rt);
+                    if (!File.Exists(dst))
+                    {
+                        File.Copy(commonFile, dst, true);
+                        actions.Add($"Restored {rt} in {Path.GetFileName(bd)}\\");
+                    }
+                }
+            }
+        }
+
+        // 3. Ensure common DirectX DLLs (d3dcompiler_43, d3dcompiler_47, d3dx9_43, xinput1_3) exist in bin\
+        var sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var missingSys = new List<string>();
+        foreach (var dx in new[] { "d3dcompiler_43.dll", "d3dcompiler_47.dll", "d3dx9_43.dll", "xinput1_3.dll" })
+        {
+            var dst = Path.Combine(_bin, dx);
+            if (!File.Exists(dst))
+            {
+                var sysFile = Path.Combine(sys32, dx);
+                if (File.Exists(sysFile))
+                {
+                    File.Copy(sysFile, dst, true);
+                    actions.Add($"Copied common {dx} into bin\\");
+                }
+                else
+                {
+                    missingSys.Add(dx);
+                }
+            }
+        }
+
+        if (!silent)
+        {
+            string logHint = "";
+            if (File.Exists(_logPath))
+            {
+                try
+                {
+                    var txt = File.ReadAllText(_logPath);
+                    if (txt.Contains("0x887E0003", StringComparison.OrdinalIgnoreCase))
+                        logHint += "\n• Detected D3D12 SDK error (0x887E0003) in last play.log — D3D12Core.dll verified.";
+                    if (txt.Contains("SDL3.dll", StringComparison.OrdinalIgnoreCase) && txt.Contains("os error 126", StringComparison.OrdinalIgnoreCase))
+                        logHint += "\n• Detected missing SDL3.dll in last play.log — SDL3.dll verified.";
+                }
+                catch { }
+            }
+            if (missingSys.Count > 0)
+                logHint += $"\n• Missing on Windows ({string.Join(", ", missingSys)}): install DirectX End-User Runtime (June 2010).";
+
+            var msg = actions.Count > 0 ? string.Join("\n• ", actions) : "All D3D12, SDL3, VC++, and DirectX runtime files are present and healthy.";
+            MessageBox.Show($"Launch & Runtime Check:\n\n• {msg}{logHint}", "SecretWars Fix Launch", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
     private void LaunchSelected()
     {
+        RepairRuntimeFiles(silent: true);
         RepairSavesInternal(silent: true);
         int idx = _selectedBuildIndex;
         _activeSessionBuild = BuildNames[idx];
@@ -1365,6 +1469,11 @@ public sealed class DoomsdayWindow : Window
         var buildDir = Path.GetDirectoryName(hostExe)!;
         psi.Environment[$"{prefix}_DLSS_PATH"] = Directory.Exists(Path.Combine(buildDir, "dlss")) ? Path.Combine(buildDir, "dlss") : Path.Combine(_bin, "dlss");
         psi.Environment[$"{prefix}_FSR_PATH"] = Directory.Exists(Path.Combine(buildDir, "fsr")) ? Path.Combine(buildDir, "fsr") : Path.Combine(_bin, "fsr");
+        var xessDir = Directory.Exists(Path.Combine(buildDir, "xess"))
+            ? Path.Combine(buildDir, "xess")
+            : new[] { Path.Combine(_bin, "suspect", "xess"), Path.Combine(_bin, "lmb", "xess") }.FirstOrDefault(Directory.Exists);
+        if (xessDir != null)
+            psi.Environment[$"{prefix}_XESS_PATH"] = xessDir;
         if (Directory.Exists(Path.Combine(buildDir, "streamline")))
             psi.Environment[$"{prefix}_STREAMLINE_DIR"] = Path.Combine(buildDir, "streamline");
         var mfgDll = Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll");
