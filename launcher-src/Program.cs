@@ -1175,7 +1175,8 @@ public sealed class DoomsdayWindow : Window
 
         var cacheDir = Path.Combine(_root, "cache", cacheSub);
         Directory.CreateDirectory(cacheDir);
-        string prepCmd = _selectedBuildIndex == 1 ? $"precompile" : $"prepare-shaders --pipelines \"{gameDir}\"";
+        string consoleArg = _consoleBox.SelectedIndex == 0 ? " --console series-s" : "";
+        string prepCmd = _selectedBuildIndex == 1 ? $"precompile" : $"prepare-shaders --pipelines{consoleArg} \"{gameDir}\"";
         var psi = new ProcessStartInfo
         {
             FileName = hostExe,
@@ -1193,10 +1194,11 @@ public sealed class DoomsdayWindow : Window
         psi.Environment[$"{prefix}_DATA_DIR"] = Path.Combine(_root, "data");
         psi.Environment[$"{prefix}_DLSS_PATH"] = Path.Combine(_bin, "dlss");
         psi.Environment[$"{prefix}_FSR_PATH"] = Path.Combine(_bin, "fsr");
-        var slDir = Path.Combine(_bin, "vodka", "streamline");
+        var buildDir = Path.GetDirectoryName(hostExe)!;
+        var slDir = Directory.Exists(Path.Combine(buildDir, "streamline")) ? Path.Combine(buildDir, "streamline") : Path.Combine(_bin, "vodka-continued", "streamline");
         if (File.Exists(Path.Combine(slDir, "sl.interposer.dll")))
             psi.Environment["LARP_STREAMLINE_DIR"] = slDir;
-        var mfgDll = Path.Combine(_bin, "vodka", "mfg", "MFGUnlocker.dll");
+        var mfgDll = Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll");
         if (File.Exists(mfgDll))
             psi.Environment["LARP_MFG_UNLOCKER"] = mfgDll;
         _activeSessionBuild = $"{BuildNames[_selectedBuildIndex]} (Pre-Compile)";
@@ -1298,6 +1300,43 @@ public sealed class DoomsdayWindow : Window
             }
             if (missingSys.Count > 0)
                 logHint += $"\n• Missing on Windows ({string.Join(", ", missingSys)}): install DirectX End-User Runtime (June 2010).";
+
+            var vodkaExe = Path.Combine(_bin, "vodka-continued", "vodka-continued.exe");
+            if (File.Exists(vodkaExe))
+            {
+                try
+                {
+                    using var nv = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = vodkaExe,
+                        Arguments = "nvprofile",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                    nv?.WaitForExit(5000);
+                    if (nv?.ExitCode == 2)
+                    {
+                        var r = MessageBox.Show("NVIDIA shader heap profile needs Administrator rights once to reduce shader hitches.\n\nApply it now?", "SecretWars Fix Launch", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                        if (r == MessageBoxResult.Yes)
+                        {
+                            using var elev = Process.Start(new ProcessStartInfo
+                            {
+                                FileName = vodkaExe,
+                                Arguments = "nvprofile",
+                                UseShellExecute = true,
+                                Verb = "runas"
+                            });
+                            elev?.WaitForExit(10000);
+                            if (elev?.ExitCode == 0) actions.Add("Configured NVIDIA shader heap profile (nvprofile)");
+                        }
+                    }
+                    else if (nv?.ExitCode == 0)
+                    {
+                        actions.Add("Verified NVIDIA shader heap profile (nvprofile)");
+                    }
+                }
+                catch { }
+            }
 
             var msg = actions.Count > 0 ? string.Join("\n• ", actions) : "All D3D12, SDL3, VC++, and DirectX runtime files are present and healthy.";
             MessageBox.Show($"Launch & Runtime Check:\n\n• {msg}{logHint}", "SecretWars Fix Launch", MessageBoxButton.OK, MessageBoxImage.Information);
