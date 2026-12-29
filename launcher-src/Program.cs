@@ -1262,7 +1262,61 @@ public sealed class DoomsdayWindow : Window
             }
         }
 
-        // 3. Ensure common DirectX DLLs (d3dcompiler_43, d3dcompiler_47, d3dx9_43, xinput1_3) exist in bin\
+        // 3.5. Ensure common XeSS / XeMFG DLLs (libxess.dll, libxess_fg.dll, libxell.dll) exist in bin\xess, build\xess, and mfg\RTXMFG-XeSS
+        var commonXess = Path.Combine(_bin, "xess");
+        var xessFiles = new[] { "libxess.dll", "libxess_fg.dll", "libxell.dll" };
+        if (xessFiles.Any(f => !File.Exists(Path.Combine(commonXess, f))))
+        {
+            var donorXess = buildDirs.Select(d => Path.Combine(d, "xess"))
+                .FirstOrDefault(d => xessFiles.All(f => File.Exists(Path.Combine(d, f))));
+            if (donorXess != null)
+            {
+                Directory.CreateDirectory(commonXess);
+                foreach (var f in xessFiles)
+                    File.Copy(Path.Combine(donorXess, f), Path.Combine(commonXess, f), true);
+                actions.Add("Restored common bin\\xess\\ (XeSS + XeMFG DLLs)");
+            }
+        }
+        if (xessFiles.All(f => File.Exists(Path.Combine(commonXess, f))))
+        {
+            foreach (var bd in buildDirs)
+            {
+                if (!Directory.Exists(bd)) continue;
+                var targetXess = Path.Combine(bd, "xess");
+                bool copiedXess = false;
+                foreach (var f in xessFiles)
+                {
+                    var dst = Path.Combine(targetXess, f);
+                    if (!File.Exists(dst))
+                    {
+                        Directory.CreateDirectory(targetXess);
+                        File.Copy(Path.Combine(commonXess, f), dst, true);
+                        copiedXess = true;
+                    }
+                }
+                if (copiedXess) actions.Add($"Restored XeSS/XeMFG DLLs in {Path.GetFileName(bd)}\\xess");
+
+                var mfgDir = Path.Combine(bd, "mfg");
+                if (Directory.Exists(mfgDir) || File.Exists(Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll")))
+                {
+                    var xeMfgDir = Path.Combine(mfgDir, "RTXMFG-XeSS");
+                    bool copiedMfg = false;
+                    foreach (var f in new[] { "libxess_fg.dll", "libxell.dll" })
+                    {
+                        var dst = Path.Combine(xeMfgDir, f);
+                        if (!File.Exists(dst))
+                        {
+                            Directory.CreateDirectory(xeMfgDir);
+                            File.Copy(Path.Combine(commonXess, f), dst, true);
+                            copiedMfg = true;
+                        }
+                    }
+                    if (copiedMfg) actions.Add($"Restored XeMFG DLLs in {Path.GetFileName(bd)}\\mfg\\RTXMFG-XeSS");
+                }
+            }
+        }
+
+        // 4. Ensure common DirectX DLLs (d3dcompiler_43, d3dcompiler_47, d3dx9_43, xinput1_3) exist in bin\
         var sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var missingSys = new List<string>();
         foreach (var dx in new[] { "d3dcompiler_43.dll", "d3dcompiler_47.dll", "d3dx9_43.dll", "xinput1_3.dll" })
