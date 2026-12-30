@@ -658,7 +658,7 @@ public sealed class DoomsdayWindow : Window
         mcStack.Children.Add(new TextBlock { Text = "CHEAT / MOD MENU & EDITION INFO", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 4) });
         mcStack.Children.Add(new TextBlock
         {
-            Text = "Need Spawn, Teleport, Vehicle Modifications, or Wardrobe/Outfits? Install Kerosene + ViceHook (open-source offline trainer) into your mods folder on demand. Note: Base build 7952987A has no store Deluxe Edition bypass, but Kerosene provides car tuning, spawner, teleport, and outfits offline.",
+            Text = "Need Spawn, Teleport, Car Tuning, or more? Install Kerosene + ViceHook (open-source offline trainer) into your mods folder on demand: includes Teleport & Interiors, Vehicle Spawner, Handling Tuner & Vehicle Mods, Wardrobe/Outfits, Wanted Level/Clear Heat, God Mode/Never Hungry, Body Presets, Noclip, KERO Radio, and Weather/Time. Note: Base build 7952987A has no store Deluxe Edition bypass, but Kerosene provides car tuning, spawner, teleport, and outfits offline.",
             FontSize = 11.5,
             Foreground = TextMuted,
             TextWrapping = TextWrapping.Wrap,
@@ -1752,6 +1752,28 @@ public sealed class DoomsdayWindow : Window
         var mfgDll = Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll");
         if (File.Exists(mfgDll))
             psi.Environment[$"{prefix}_MFG_UNLOCKER"] = mfgDll;
+
+        if (_optionCombos.TryGetValue("frame_generation", out var fgBox))
+        {
+            var fgVal = SelectedText(fgBox).Trim();
+            if (!string.IsNullOrEmpty(fgVal) && !string.Equals(fgVal, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                psi.Environment[$"{prefix}_FRAME_GENERATION"] = fgVal;
+                int mult = fgVal.StartsWith("4", StringComparison.Ordinal) ? 4 : fgVal.StartsWith("3", StringComparison.Ordinal) ? 3 : fgVal.StartsWith("2", StringComparison.Ordinal) ? 2 : 1;
+                var mfgJson = Path.Combine(buildDir, "RTXMFG-Universal.json");
+                if (File.Exists(mfgJson) && mult >= 2)
+                {
+                    try
+                    {
+                        var json = File.ReadAllText(mfgJson);
+                        json = Regex.Replace(json, @"""multiplier""\s*:\s*\d+", $"\"multiplier\":{mult}");
+                        json = Regex.Replace(json, @"""vsyncMode""\s*:\s*\d+", "\"vsyncMode\":0");
+                        File.WriteAllText(mfgJson, json);
+                    }
+                    catch { }
+                }
+            }
+        }
 
         var (activeModsDir, enabledModCount) = ModsManager.StageActiveMods(_root, _modsConfig);
         if (enabledModCount > 0)
