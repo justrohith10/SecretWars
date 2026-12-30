@@ -219,12 +219,12 @@ public static class OptionsCatalog
         bool midVram = specs.VramGb >= 6.5 && specs.VramGb < 10.5;
         bool highVram = specs.VramGb >= 10.5;
 
-        string res = lowVram ? "1280x720" : "1920x1080";
-        string budget = specs.RamGb <= 12 || lowVram ? "2000" : midVram ? "2000" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
-        string texDrop = lowVram || midVram ? "2 levels down" : "full";
+        string res = lowVram ? "1280x720" : midVram ? "1664x936" : "1920x1080";
+        string budget = specs.RamGb <= 12 || lowVram ? "2000" : midVram ? "2200" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
+        string texDrop = lowVram ? "2 levels down" : midVram ? "1 level down" : "full";
         string upscaler = isNvidia ? "dlss" : "fsr";
-        string upscalerMode = lowVram || midVram ? "performance" : "quality";
-        string fg = isNvidia && specs.RtxSeries >= 20 ? "2x" : isAmd ? "2x" : "off";
+        string upscalerMode = lowVram ? "performance" : midVram ? "balanced" : "quality";
+        string fg = isNvidia && specs.RtxSeries >= 40 ? "4x" : isNvidia && specs.RtxSeries >= 20 ? "2x" : isAmd ? "2x" : "off";
         string fgGen = isNvidia && specs.RtxSeries >= 20 ? "dlss" : "fsr";
         string qualityMain = lowVram ? "low" : midVram ? "medium" : "high";
 
@@ -243,20 +243,20 @@ public static class OptionsCatalog
             ["scaling_mode"] = "2/3",
             ["taa"] = "1",
             ["motion_blur"] = "off",
-            ["sync_interval"] = "1",
+            ["sync_interval"] = "default",
             ["gamma"] = "15",
             ["graphics_quality_preset"] = lowVram ? "0" : midVram ? "1" : "2",
             ["texture_quality"] = qualityMain,
             ["directional_shadow_quality"] = qualityMain,
-            ["local_shadow_quality"] = "low",
+            ["local_shadow_quality"] = lowVram ? "low" : "medium",
             ["global_illumination_quality"] = qualityMain,
             ["lighting_quality"] = qualityMain,
             ["reflection_quality"] = qualityMain,
-            ["volumetrics_quality"] = "low",
+            ["volumetrics_quality"] = lowVram ? "low" : "medium",
             ["water_quality"] = qualityMain,
-            ["particle_quality"] = "low",
+            ["particle_quality"] = lowVram ? "low" : "medium",
             ["tessellation"] = qualityMain,
-            ["subsurface_scatter_quality"] = "low",
+            ["subsurface_scatter_quality"] = lowVram ? "low" : "medium",
             ["bvh_quality"] = "low",
             ["rt_directional_shadows"] = "low",
             ["rt_local_shadows"] = "low",
