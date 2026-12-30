@@ -100,7 +100,13 @@ public sealed class DoomsdayWindow : Window
     private readonly ScrollViewer _viewSettings = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly Grid _viewLogs = new();
     private readonly Grid _viewSaves = new();
+    private readonly ScrollViewer _viewMods = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly ScrollViewer _viewHelp = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+    private ModsConfig _modsConfig = new();
+    private readonly TextBox _modsFolderBox = new() { Background = BgInputDark, Foreground = TextMain, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), Padding = new Thickness(8, 5, 8, 5), FontSize = 12, IsReadOnly = true };
+    private readonly StackPanel _modsListHost = new();
+    private readonly TextBlock _modsStatusText = new() { FontSize = 11.5, Foreground = AccentLight, Margin = new Thickness(0, 4, 0, 8), TextWrapping = TextWrapping.Wrap };
 
     private readonly Ellipse _statusDot = new() { Width = 8, Height = 8, Fill = AccentGreen, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _heroEyebrow = new() { Text = "READY TO PLAY", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentLight };
@@ -168,8 +174,9 @@ public sealed class DoomsdayWindow : Window
         var navSettings = MakeNavButton("Settings");
         var navLogs = MakeNavButton("Logs");
         var navSaves = MakeNavButton("Saves");
+        var navMods = MakeNavButton("Mods");
         var navHelp = MakeNavButton("Help");
-        _navBtns = new[] { navHome, navCompare, navSettings, navLogs, navSaves, navHelp };
+        _navBtns = new[] { navHome, navCompare, navSettings, navLogs, navSaves, navMods, navHelp };
 
         var rootGrid = new Grid();
         rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
@@ -213,12 +220,14 @@ public sealed class DoomsdayWindow : Window
         BuildSettings();
         BuildLogs();
         BuildSaves();
+        BuildMods();
         BuildHelp();
         mainHost.Children.Add(_viewHome);
         mainHost.Children.Add(_viewCompare);
         mainHost.Children.Add(_viewSettings);
         mainHost.Children.Add(_viewLogs);
         mainHost.Children.Add(_viewSaves);
+        mainHost.Children.Add(_viewMods);
         mainHost.Children.Add(_viewHelp);
         Grid.SetColumn(mainHost, 1);
         rootGrid.Children.Add(mainHost);
@@ -571,6 +580,175 @@ public sealed class DoomsdayWindow : Window
         _viewSaves.Children.Add(dropZone);
         _viewSaves.Children.Add(_savesList);
         _viewSaves.Children.Add(row);
+    }
+
+    private void BuildMods()
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = "MODS & CHEAT MENU", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = TextMain, Margin = new Thickness(0, 0, 0, 4) });
+        stack.Children.Add(new TextBlock { Text = "Select a mods folder containing .zip mod packs, .asi/.dll plugins, or VISE packages. Enable or disable mods before launching.", FontSize = 12.5, Foreground = TextMuted, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap });
+
+        _modsConfig = ModsManager.LoadConfig(_root);
+        _modsFolderBox.Text = _modsConfig.ModsFolder;
+
+        var folderCard = MakeCard(new Thickness(12), new Thickness(0, 0, 0, 10));
+        var fcStack = new StackPanel();
+        fcStack.Children.Add(new TextBlock { Text = "MODS / PACKS FOLDER", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 6) });
+        var pathRow = new Grid();
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_modsFolderBox, 0);
+        pathRow.Children.Add(_modsFolderBox);
+
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0) };
+        var bBrowse = MakeGhostButton("Browse Folder...", (_, _) =>
+        {
+            var dlg = new OpenFolderDialog { Title = "Select Mods / Mod Packs Folder", InitialDirectory = Directory.Exists(_modsConfig.ModsFolder) ? _modsConfig.ModsFolder : _root };
+            if (dlg.ShowDialog() == true)
+            {
+                _modsConfig.ModsFolder = dlg.FolderName;
+                _modsFolderBox.Text = dlg.FolderName;
+                ModsManager.SaveConfig(_root, _modsConfig);
+                RefreshMods();
+            }
+        });
+        var bOpen = MakeGhostButton("Open Folder", (_, _) =>
+        {
+            Directory.CreateDirectory(_modsConfig.ModsFolder);
+            Process.Start(new ProcessStartInfo("explorer.exe", _modsConfig.ModsFolder) { UseShellExecute = true });
+        });
+        bOpen.Margin = new Thickness(6, 0, 0, 0);
+        var bRef = MakeGhostButton("Refresh", (_, _) => RefreshMods());
+        bRef.Margin = new Thickness(6, 0, 0, 0);
+        btns.Children.Add(bBrowse);
+        btns.Children.Add(bOpen);
+        btns.Children.Add(bRef);
+        Grid.SetColumn(btns, 1);
+        pathRow.Children.Add(btns);
+        fcStack.Children.Add(pathRow);
+
+        var dropZone = new Border { Background = BgDeep, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0), AllowDrop = true };
+        dropZone.Child = new TextBlock { Text = "Drag & drop .zip mod packs, .asi/.dll files, or mod folders here to add them", FontSize = 11.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center };
+        dropZone.DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        dropZone.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] dropped)
+            {
+                Directory.CreateDirectory(_modsConfig.ModsFolder);
+                foreach (var src in dropped)
+                {
+                    try
+                    {
+                        var name = Path.GetFileName(src);
+                        var dst = Path.Combine(_modsConfig.ModsFolder, name);
+                        if (File.Exists(src)) File.Copy(src, dst, true);
+                        else if (Directory.Exists(src)) CopyDirectory(src, dst);
+                    }
+                    catch { }
+                }
+                RefreshMods();
+            }
+        };
+        fcStack.Children.Add(dropZone);
+        folderCard.Child = fcStack;
+        stack.Children.Add(folderCard);
+
+        var menuCard = MakeCard(new Thickness(12), new Thickness(0, 0, 0, 10));
+        var mcStack = new StackPanel();
+        mcStack.Children.Add(new TextBlock { Text = "CHEAT / MOD MENU & EDITION INFO", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 4) });
+        mcStack.Children.Add(new TextBlock
+        {
+            Text = "Need Spawn, Teleport, Vehicle Modifications, or Wardrobe/Outfits? Install Kerosene + ViceHook (open-source offline trainer) into your mods folder on demand. Note: Base build 7952987A has no store Deluxe Edition bypass, but Kerosene provides car tuning, spawner, teleport, and outfits offline.",
+            FontSize = 11.5,
+            Foreground = TextMuted,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+        var installMenuBtn = MakePrimaryButton("Install Cheat / Mod Menu (Kerosene + ViceHook)", async (_, _) =>
+        {
+            _modsStatusText.Text = "Downloading ViceHook 0.38.0 + Kerosene 0.15.0-alpha from GitHub...";
+            try
+            {
+                var res = await ModsManager.InstallCheatMenuAsync(_modsConfig);
+                ModsManager.SaveConfig(_root, _modsConfig);
+                RefreshMods();
+                _modsStatusText.Text = res;
+            }
+            catch (Exception ex)
+            {
+                _modsStatusText.Text = $"Install failed: {ex.Message}";
+            }
+        });
+        mcStack.Children.Add(installMenuBtn);
+        menuCard.Child = mcStack;
+        stack.Children.Add(menuCard);
+
+        stack.Children.Add(_modsStatusText);
+        stack.Children.Add(_modsListHost);
+        _viewMods.Content = stack;
+    }
+
+    private void RefreshMods()
+    {
+        _modsListHost.Children.Clear();
+        var mods = ModsManager.ScanFolder(_modsConfig);
+        if (mods.Count == 0)
+        {
+            _modsStatusText.Text = "No mods or .zip packs found in the selected folder.";
+            return;
+        }
+        int enabled = mods.Count(m => m.Enabled);
+        int incompat = mods.Count(m => !m.Compatible);
+        _modsStatusText.Text = $"Found {mods.Count} item(s) · {enabled} enabled · {incompat} incompatible";
+
+        foreach (var mod in mods)
+        {
+            var card = MakeCard(new Thickness(10), new Thickness(0, 0, 0, 8));
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var cb = new CheckBox
+            {
+                IsChecked = mod.Enabled,
+                IsEnabled = mod.Compatible,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+            cb.Checked += (_, _) => { _modsConfig.EnabledMap[mod.Id] = true; ModsManager.SaveConfig(_root, _modsConfig); RefreshMods(); };
+            cb.Unchecked += (_, _) => { _modsConfig.EnabledMap[mod.Id] = false; ModsManager.SaveConfig(_root, _modsConfig); RefreshMods(); };
+            Grid.SetColumn(cb, 0);
+            grid.Children.Add(cb);
+
+            var info = new StackPanel();
+            info.Children.Add(new TextBlock { Text = $"{mod.Name}  [{mod.Kind}]", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = mod.Compatible ? TextMain : Brush("#B91C1C") });
+            info.Children.Add(new TextBlock { Text = mod.StatusText, FontSize = 11.5, Foreground = mod.Compatible ? TextMuted : Brush("#DC2626"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap });
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
+
+            var badge = new Border
+            {
+                Background = mod.Compatible ? (mod.Enabled ? Brush("#DCFCE7") : BgDeep) : Brush("#FEE2E2"),
+                BorderBrush = mod.Compatible ? BorderGreen : Brush("#EF4444"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(8, 3, 8, 3),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            badge.Child = new TextBlock
+            {
+                Text = !mod.Compatible ? "INCOMPATIBLE" : (mod.Enabled ? "ENABLED" : "DISABLED"),
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = !mod.Compatible ? Brush("#B91C1C") : (mod.Enabled ? Brush("#15803D") : TextMuted)
+            };
+            Grid.SetColumn(badge, 2);
+            grid.Children.Add(badge);
+
+            card.Child = grid;
+            _modsListHost.Children.Add(card);
+        }
     }
 
     private void BuildHelp()
@@ -1004,6 +1182,7 @@ public sealed class DoomsdayWindow : Window
         _viewSettings.Visibility = tab == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         _viewLogs.Visibility = tab == "Logs" ? Visibility.Visible : Visibility.Collapsed;
         _viewSaves.Visibility = tab == "Saves" ? Visibility.Visible : Visibility.Collapsed;
+        _viewMods.Visibility = tab == "Mods" ? Visibility.Visible : Visibility.Collapsed;
         _viewHelp.Visibility = tab == "Help" ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var b in _navBtns)
@@ -1013,6 +1192,7 @@ public sealed class DoomsdayWindow : Window
             b.Foreground = active ? AccentLight : TextMuted;
         }
         if (tab == "Saves") RefreshSaves();
+        if (tab == "Mods") RefreshMods();
         if (tab == "Compare") RefreshCompareView();
         if (tab == "Settings") RebuildAndReloadSettings();
     }
@@ -1572,6 +1752,13 @@ public sealed class DoomsdayWindow : Window
         var mfgDll = Path.Combine(_bin, "vodka-continued", "mfg", "MFGUnlocker.dll");
         if (File.Exists(mfgDll))
             psi.Environment[$"{prefix}_MFG_UNLOCKER"] = mfgDll;
+
+        var (activeModsDir, enabledModCount) = ModsManager.StageActiveMods(_root, _modsConfig);
+        if (enabledModCount > 0)
+            psi.Environment[$"{prefix}_MODS_DIR"] = activeModsDir;
+        else
+            psi.Environment[$"{prefix}_NO_MODS"] = "1";
+
         ApplyExtraEnv(psi);
         StartLoggedProcess(psi);
     }
