@@ -628,7 +628,7 @@ public sealed class DoomsdayWindow : Window
         fcStack.Children.Add(pathRow);
 
         var dropZone = new Border { Background = BgDeep, BorderBrush = BorderGreen, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0), AllowDrop = true };
-        dropZone.Child = new TextBlock { Text = "Drag & drop .zip mod packs, .asi/.dll files, or mod folders here to add them", FontSize = 11.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center };
+        dropZone.Child = new TextBlock { Text = "Drag & drop .zip, .7z, or .rar mod packs, .asi/.dll files, or mod folders here to add them", FontSize = 11.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center };
         dropZone.DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         dropZone.Drop += (_, e) =>
         {

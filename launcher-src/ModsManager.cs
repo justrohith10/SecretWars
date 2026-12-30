@@ -67,11 +67,17 @@ public static class ModsManager
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
             return list;
 
-        // 1. Scan .zip mod packs
-        foreach (var zipPath in Directory.GetFiles(folder, "*.zip").OrderBy(Path.GetFileName))
+        // 1. Scan .zip, .7z, .rar mod packs
+        foreach (var arcPath in Directory.GetFiles(folder, "*.*")
+                     .Where(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                              || f.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)
+                              || f.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(Path.GetFileName))
         {
-            var name = Path.GetFileName(zipPath);
-            var entry = InspectZipPack(zipPath, name);
+            var name = Path.GetFileName(arcPath);
+            var entry = arcPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                ? InspectZipPack(arcPath, name)
+                : InspectTarArchivePack(arcPath, name);
             entry.Enabled = entry.Compatible && cfg.EnabledMap.TryGetValue(entry.Id, out var en) && en;
             list.Add(entry);
         }
@@ -175,6 +181,58 @@ public static class ModsManager
         return entry;
     }
 
+    private static ModEntry InspectTarArchivePack(string archivePath, string name)
+    {
+        var ext = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        var entry = new ModEntry { Id = name, Name = Path.GetFileNameWithoutExtension(name), SourcePath = archivePath, Kind = $"{ext} Pack" };
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "tar.exe",
+                Arguments = $"-tf \"{archivePath}\"",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            var output = p.StandardOutput.ReadToEnd();
+            p.WaitForExit(15000);
+            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                              .Where(l => !l.EndsWith("/", StringComparison.Ordinal) && !l.EndsWith("\\", StringComparison.Ordinal))
+                              .ToList();
+            if (lines.Count == 0)
+            {
+                entry.Compatible = false;
+                entry.StatusText = $"Incompatible: Empty or unreadable {ext} archive";
+                return entry;
+            }
+            bool hasVise = lines.Any(l => Path.GetFileName(l).Equals("vise.mod.json", StringComparison.OrdinalIgnoreCase));
+            var binaries = lines.Where(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".asi", StringComparison.OrdinalIgnoreCase)).ToList();
+            var scripts = lines.Where(l => l.EndsWith(".luau", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)).ToList();
+            bool hasRpf = lines.Any(l => l.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+
+            if (hasVise) entry.Kind = $"VISE {ext} Pack";
+            if (binaries.Count == 0 && scripts.Count == 0 && !hasVise && !hasRpf)
+            {
+                entry.Compatible = false;
+                entry.StatusText = $"Incompatible: No .dll, .asi, .luau, .rpf, or vise.mod.json inside {ext}";
+                return entry;
+            }
+            foreach (var b in binaries) entry.Notes.Add(Path.GetFileName(b));
+            foreach (var s in scripts) entry.Notes.Add(Path.GetFileName(s));
+            entry.Compatible = true;
+            entry.StatusText = $"Compatible ({binaries.Count} DLL/ASI, {scripts.Count} scripts)";
+        }
+        catch (Exception ex)
+        {
+            entry.Compatible = false;
+            entry.StatusText = $"Incompatible: Failed to inspect {ext} ({ex.Message})";
+        }
+        return entry;
+    }
+
     private static ModEntry InspectSubfolder(string dirPath, string name)
     {
         var entry = new ModEntry { Id = $"dir:{name}", Name = name, SourcePath = dirPath, Kind = "Folder Pack" };
@@ -242,13 +300,25 @@ public static class ModsManager
     public static (string activeDir, int enabledCount) StageActiveMods(string root, ModsConfig cfg)
     {
         var activeDir = Path.Combine(root, "mods-active");
+        var items = ScanFolder(cfg).Where(m => m.Enabled && m.Compatible).ToList();
+
+        // Build fingerprint so large archives (e.g. 425MB .7z) don't re-extract on every launch
+        var sig = string.Join("|", items.Select(m =>
+        {
+            long len = File.Exists(m.SourcePath) ? new FileInfo(m.SourcePath).Length : 0;
+            long ticks = File.Exists(m.SourcePath) ? File.GetLastWriteTimeUtc(m.SourcePath).Ticks : (Directory.Exists(m.SourcePath) ? Directory.GetLastWriteTimeUtc(m.SourcePath).Ticks : 0);
+            return $"{m.Id}:{len}:{ticks}";
+        }));
+        var stampPath = Path.Combine(activeDir, ".staged-sig.txt");
+        if (Directory.Exists(activeDir) && File.Exists(stampPath) && File.ReadAllText(stampPath) == sig)
+            return (activeDir, items.Count);
+
         if (Directory.Exists(activeDir))
         {
             try { Directory.Delete(activeDir, true); } catch { }
         }
         Directory.CreateDirectory(activeDir);
 
-        var items = ScanFolder(cfg).Where(m => m.Enabled && m.Compatible).ToList();
         foreach (var item in items)
         {
             try
@@ -265,6 +335,21 @@ public static class ModsManager
                     {
                         ZipFile.ExtractToDirectory(item.SourcePath, activeDir, true);
                     }
+                }
+                else if (item.SourcePath.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) || item.SourcePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dst = item.Kind.StartsWith("VISE ", StringComparison.Ordinal)
+                        ? Path.Combine(activeDir, "packages", item.Name)
+                        : activeDir;
+                    Directory.CreateDirectory(dst);
+                    using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "tar.exe",
+                        Arguments = $"-xf \"{item.SourcePath}\" -C \"{dst}\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                    p?.WaitForExit(120000);
                 }
                 else if (File.Exists(item.SourcePath))
                 {
@@ -289,6 +374,7 @@ public static class ModsManager
             try { Directory.Delete(nestedBin, true); } catch { }
         }
 
+        try { File.WriteAllText(stampPath, sig); } catch { }
         return (activeDir, items.Count);
     }
 
