@@ -168,108 +168,97 @@ public static class OptionsCatalog
         new("vrs_enabled", "Variable-Rate Shading", "Quality & Tester (F10)", Switch)
     };
 
-    public static Dictionary<string, string> GetDefaultOptions() => new(StringComparer.OrdinalIgnoreCase)
+    public static Dictionary<string, string> GetDefaultOptions()
     {
-        ["resolution"] = "1920x1080",
-        ["frame_rate"] = "30",
-        ["stream_budget"] = "default",
-        ["upscaler"] = "off",
-        ["upscaler_mode"] = "quality",
-        ["upscaler_sharpening"] = "off",
-        ["frame_generation"] = "off",
-        ["frame_generator"] = "dlss",
-        ["reflex"] = "off",
-        ["texture_detail"] = "full",
-        ["scaling_mode"] = "2/3",
-        ["taa"] = "1",
-        ["motion_blur"] = "on",
-        ["sync_interval"] = "1",
-        ["gamma"] = "15",
-        ["graphics_quality_preset"] = "2",
-        ["texture_quality"] = "high",
-        ["directional_shadow_quality"] = "high",
-        ["local_shadow_quality"] = "high",
-        ["global_illumination_quality"] = "high",
-        ["lighting_quality"] = "high",
-        ["reflection_quality"] = "high",
-        ["volumetrics_quality"] = "high",
-        ["water_quality"] = "high",
-        ["particle_quality"] = "high",
-        ["tessellation"] = "high",
-        ["subsurface_scatter_quality"] = "high",
-        ["bvh_quality"] = "medium",
-        ["rt_directional_shadows"] = "medium",
-        ["rt_local_shadows"] = "medium",
-        ["rt_lod_light_shadows"] = "off",
-        ["rt_dynamic_shadows"] = "off",
-        ["shadow_soft_shadows"] = "high",
-        ["grass_lod"] = "1",
-        ["lod_scale"] = "1",
-        ["vehicle_hd_count"] = "4",
-        ["async_compute_enabled"] = "on",
-        ["transfer_queues_enabled"] = "on",
-        ["vrs_enabled"] = "off"
-    };
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in All) d[s.Key] = "default";
+        return d;
+    }
+
+    public static Dictionary<string, string> GetQualityPreset(string tier)
+    {
+        bool low = tier.Equals("low", StringComparison.OrdinalIgnoreCase);
+        bool high = tier.Equals("high", StringComparison.OrdinalIgnoreCase);
+        string q = low ? "low" : high ? "high" : "medium";
+        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["resolution"] = low ? "1280x720" : high ? "1920x1080" : "1664x936",
+            ["frame_rate"] = "60",
+            ["stream_budget"] = low ? "2000" : high ? "2500" : "2200",
+            ["upscaler"] = "default",
+            ["upscaler_mode"] = "default",
+            ["upscaler_sharpening"] = "default",
+            ["frame_generation"] = "default",
+            ["frame_generator"] = "default",
+            ["reflex"] = "default",
+            ["texture_detail"] = low ? "1 level down" : "full",
+            ["scaling_mode"] = "2/3",
+            ["taa"] = "1",
+            ["motion_blur"] = low ? "off" : "default",
+            ["sync_interval"] = "default",
+            ["gamma"] = "15",
+            ["graphics_quality_preset"] = low ? "0" : high ? "2" : "1",
+            ["texture_quality"] = q,
+            ["directional_shadow_quality"] = q,
+            ["local_shadow_quality"] = q,
+            ["global_illumination_quality"] = q,
+            ["lighting_quality"] = q,
+            ["reflection_quality"] = q,
+            ["volumetrics_quality"] = q,
+            ["water_quality"] = q,
+            ["particle_quality"] = q,
+            ["tessellation"] = q,
+            ["subsurface_scatter_quality"] = q,
+            ["bvh_quality"] = low ? "low" : "medium",
+            ["rt_directional_shadows"] = low ? "low" : "medium",
+            ["rt_local_shadows"] = low ? "low" : "medium",
+            ["rt_lod_light_shadows"] = "off",
+            ["rt_dynamic_shadows"] = "off",
+            ["shadow_soft_shadows"] = q,
+            ["grass_lod"] = low ? "0.5" : high ? "1" : "0.75",
+            ["lod_scale"] = low ? "0.75" : "1",
+            ["vehicle_hd_count"] = low ? "2" : "4",
+            ["async_compute_enabled"] = "on",
+            ["transfer_queues_enabled"] = "on",
+            ["vrs_enabled"] = high ? "off" : "on"
+        };
+    }
 
     public static Dictionary<string, string> GetOptimizedOptions(PcSpecs specs)
     {
         bool isNvidia = specs.GpuVendor == "NVIDIA";
         bool isAmd = specs.GpuVendor == "AMD";
-        bool lowVram = specs.VramGb > 0 && specs.VramGb < 6.5;
+        bool veryLowVram = specs.VramGb > 0 && specs.VramGb < 4.5;
         bool midVram = specs.VramGb >= 6.5 && specs.VramGb < 10.5;
         bool highVram = specs.VramGb >= 10.5;
 
-        string res = lowVram ? "1280x720" : midVram ? "1664x936" : "1920x1080";
-        string budget = specs.RamGb <= 12 || lowVram ? "2000" : midVram ? "2200" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
-        string texDrop = lowVram ? "2 levels down" : midVram ? "1 level down" : "full";
+        // Keep game's default resolution, texture, shadow, hair, weapon & RT quality intact;
+        // optimize streaming budget, GPU queues, VRS, and upscaler/FG based on PC specs.
+        string res = veryLowVram ? "1280x720" : "default";
+        string budget = specs.RamGb <= 12 || veryLowVram ? "2000" : midVram ? "2400" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
         string upscaler = isNvidia ? "dlss" : "fsr";
-        string upscalerMode = lowVram ? "performance" : midVram ? "balanced" : "quality";
+        string upscalerMode = veryLowVram ? "performance" : midVram ? "balanced" : "quality";
         string fg = isNvidia && specs.RtxSeries >= 40 ? "4x" : isNvidia && specs.RtxSeries >= 20 ? "2x" : isAmd ? "2x" : "off";
         string fgGen = isNvidia && specs.RtxSeries >= 20 ? "dlss" : "fsr";
-        string qualityMain = lowVram ? "low" : midVram ? "medium" : "high";
 
-        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["resolution"] = res,
-            ["frame_rate"] = lowVram ? "30" : "60",
-            ["stream_budget"] = budget,
-            ["upscaler"] = upscaler,
-            ["upscaler_mode"] = upscalerMode,
-            ["upscaler_sharpening"] = "0.5",
-            ["frame_generation"] = fg,
-            ["frame_generator"] = fgGen,
-            ["reflex"] = isNvidia ? "boost" : "off",
-            ["texture_detail"] = texDrop,
-            ["scaling_mode"] = "2/3",
-            ["taa"] = "1",
-            ["motion_blur"] = "off",
-            ["sync_interval"] = "default",
-            ["gamma"] = "15",
-            ["graphics_quality_preset"] = lowVram ? "0" : midVram ? "1" : "2",
-            ["texture_quality"] = qualityMain,
-            ["directional_shadow_quality"] = qualityMain,
-            ["local_shadow_quality"] = lowVram ? "low" : "medium",
-            ["global_illumination_quality"] = qualityMain,
-            ["lighting_quality"] = qualityMain,
-            ["reflection_quality"] = qualityMain,
-            ["volumetrics_quality"] = lowVram ? "low" : "medium",
-            ["water_quality"] = qualityMain,
-            ["particle_quality"] = lowVram ? "low" : "medium",
-            ["tessellation"] = qualityMain,
-            ["subsurface_scatter_quality"] = lowVram ? "low" : "medium",
-            ["bvh_quality"] = "low",
-            ["rt_directional_shadows"] = "low",
-            ["rt_local_shadows"] = "low",
-            ["rt_lod_light_shadows"] = "off",
-            ["rt_dynamic_shadows"] = "off",
-            ["shadow_soft_shadows"] = "low",
-            ["grass_lod"] = lowVram ? "0.5" : "0.75",
-            ["lod_scale"] = lowVram ? "0.75" : "1",
-            ["vehicle_hd_count"] = lowVram ? "2" : "4",
-            ["async_compute_enabled"] = "on",
-            ["transfer_queues_enabled"] = "on",
-            ["vrs_enabled"] = "on"
-        };
+        var opts = GetDefaultOptions();
+        opts["resolution"] = res;
+        opts["frame_rate"] = "60";
+        opts["desired_fps"] = "60";
+        opts["stream_budget"] = budget;
+        opts["upscaler"] = upscaler;
+        opts["upscaler_mode"] = upscalerMode;
+        opts["upscaler_sharpening"] = "0.3";
+        opts["frame_generation"] = fg;
+        opts["frame_generator"] = fgGen;
+        opts["reflex"] = isNvidia ? "boost" : "off";
+        opts["texture_detail"] = veryLowVram ? "1 level down" : "full";
+        opts["motion_blur"] = "off";
+        opts["sync_interval"] = "default";
+        opts["async_compute_enabled"] = "on";
+        opts["transfer_queues_enabled"] = "on";
+        opts["vrs_enabled"] = "on";
+        return opts;
     }
 
     public static List<SettingDef> GetDynamicSettings(string settingsIniPath)

@@ -438,12 +438,18 @@ public sealed class DoomsdayWindow : Window
         var ss = new StackPanel();
         ss.Children.Add(new TextBlock { Text = "Detected PC Hardware & Presets (Saved to options.ini)", FontWeight = FontWeights.SemiBold, Foreground = AccentGreen, Margin = new Thickness(0, 0, 0, 4) });
         ss.Children.Add(new TextBlock { Text = _specs.Summary, Foreground = TextMain, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 10) });
-        var pRow = new StackPanel { Orientation = Orientation.Horizontal };
-        var bOpt = MakePrimaryButton("Optimized (Best FPS for My PC)", (_, _) => ApplyOptimizedPreset()); bOpt.Margin = new Thickness(0, 0, 8, 0);
-        var bDef = MakeGhostButton("Default (Title Defaults)", (_, _) => ApplyDefaultPreset()); bDef.Margin = new Thickness(0, 0, 8, 0);
-        var bSave = MakeGhostButton("Save Manual Changes", (_, _) => { SaveConfig(); _presetStatus.Text = "Saved all settings to options.ini and launcher config."; });
+        var pRow = new WrapPanel { Orientation = Orientation.Horizontal };
+        var bOpt = MakePrimaryButton("Optimized (My PC)", (_, _) => ApplyOptimizedPreset()); bOpt.Margin = new Thickness(0, 0, 8, 6);
+        var bDef = MakeGhostButton("Default (Game Default)", (_, _) => ApplyDefaultPreset()); bDef.Margin = new Thickness(0, 0, 8, 6);
+        var bLow = MakeGhostButton("Low Graphics", (_, _) => ApplyQualityPreset("low", "Low Graphics")); bLow.Margin = new Thickness(0, 0, 8, 6);
+        var bMid = MakeGhostButton("Mid Graphics", (_, _) => ApplyQualityPreset("mid", "Mid Graphics")); bMid.Margin = new Thickness(0, 0, 8, 6);
+        var bHigh = MakeGhostButton("High Graphics", (_, _) => ApplyQualityPreset("high", "High Graphics")); bHigh.Margin = new Thickness(0, 0, 8, 6);
+        var bSave = MakeGhostButton("Save Manual Changes", (_, _) => { SaveConfig(); _presetStatus.Text = "Saved all settings to options.ini and launcher config."; }); bSave.Margin = new Thickness(0, 0, 8, 6);
         pRow.Children.Add(bOpt);
         pRow.Children.Add(bDef);
+        pRow.Children.Add(bLow);
+        pRow.Children.Add(bMid);
+        pRow.Children.Add(bHigh);
         pRow.Children.Add(bSave);
         ss.Children.Add(pRow);
         ss.Children.Add(_presetStatus);
@@ -861,14 +867,23 @@ public sealed class DoomsdayWindow : Window
 
     private void ApplyDefaultPreset()
     {
+        foreach (var kv in _optionCombos) SelectCombo(kv.Value, "default");
         ApplyOptionsDict(OptionsCatalog.GetDefaultOptions());
-        _presetStatus.Text = "Applied Title Default settings to options.ini.";
+        _presetStatus.Text = "Applied unmodified Game Default settings.";
+    }
+
+    private void ApplyQualityPreset(string tier, string label)
+    {
+        foreach (var kv in _optionCombos) SelectCombo(kv.Value, "default");
+        ApplyOptionsDict(OptionsCatalog.GetQualityPreset(tier));
+        _presetStatus.Text = $"Applied {label} preset.";
     }
 
     private void ApplyOptimizedPreset()
     {
+        foreach (var kv in _optionCombos) SelectCombo(kv.Value, "default");
         ApplyOptionsDict(OptionsCatalog.GetOptimizedOptions(_specs));
-        _presetStatus.Text = $"Applied Optimized settings for {_specs.GpuName} ({_specs.VramGb:F1} GB VRAM, {_specs.RamGb:F0} GB RAM).";
+        _presetStatus.Text = $"Applied Optimized settings for {_specs.GpuName} ({_specs.VramGb:F1} GB VRAM, {_specs.RamGb:F0} GB RAM) while keeping default visual quality.";
     }
 
     private void ApplyOptionsDict(Dictionary<string, string> opts)
