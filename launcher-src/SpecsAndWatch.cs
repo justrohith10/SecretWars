@@ -228,16 +228,18 @@ public static class OptionsCatalog
     {
         bool isNvidia = specs.GpuVendor == "NVIDIA";
         bool isAmd = specs.GpuVendor == "AMD";
-        bool veryLowVram = specs.VramGb > 0 && specs.VramGb < 4.5;
+        bool lowVram = specs.VramGb > 0 && specs.VramGb < 6.5;
         bool midVram = specs.VramGb >= 6.5 && specs.VramGb < 10.5;
         bool highVram = specs.VramGb >= 10.5;
 
-        // Keep game's default resolution, texture, shadow, hair, weapon & RT quality intact;
-        // optimize streaming budget, GPU queues, VRS, and upscaler/FG based on PC specs.
-        string res = veryLowVram ? "1280x720" : "default";
-        string budget = specs.RamGb <= 12 || veryLowVram ? "2000" : midVram ? "2400" : highVram && specs.RamGb >= 24 ? "3000" : "2500";
+        // Sweet-spot per PC specs: keep hair, weapon, textures, shadows, GI & water at Medium/High
+        // (never ugly Low on 8GB+ cards), while keeping RT light so base FPS stays 25+ for smooth FG.
+        string res = lowVram ? "1280x720" : midVram ? "1664x936" : "1920x1080";
+        string budget = specs.RamGb <= 12 || lowVram ? "2200" : midVram ? "3200" : highVram && specs.RamGb >= 24 ? "3977" : "3500";
+        string q = lowVram ? "low" : midVram ? "medium" : "high";
+        string texDetail = lowVram ? "2 levels down" : midVram ? "1 level down" : "full";
         string upscaler = isNvidia ? "dlss" : "fsr";
-        string upscalerMode = veryLowVram ? "performance" : midVram ? "balanced" : "quality";
+        string upscalerMode = lowVram ? "performance" : midVram ? "balanced" : "quality";
         string fg = isNvidia && specs.RtxSeries >= 40 ? "4x" : isNvidia && specs.RtxSeries >= 20 ? "2x" : isAmd ? "2x" : "off";
         string fgGen = isNvidia && specs.RtxSeries >= 20 ? "dlss" : "fsr";
 
@@ -252,12 +254,38 @@ public static class OptionsCatalog
         opts["frame_generation"] = fg;
         opts["frame_generator"] = fgGen;
         opts["reflex"] = isNvidia ? "boost" : "off";
-        opts["texture_detail"] = veryLowVram ? "1 level down" : "full";
+        opts["texture_detail"] = texDetail;
         opts["motion_blur"] = "off";
         opts["sync_interval"] = "default";
+        opts["graphics_quality_preset"] = lowVram ? "0" : midVram ? "1" : "2";
+        opts["texture_quality"] = q;
+        opts["ped_max_texture_quality"] = q;
+        opts["ped_prop_max_texture_quality"] = q;
+        opts["weapon_max_texture_quality"] = q;
+        opts["hair_gpu_memory_budget"] = q;
+        opts["hair_simulation_quality"] = q;
+        opts["directional_shadow_quality"] = q;
+        opts["local_shadow_quality"] = q;
+        opts["shadow_soft_shadows"] = q;
+        opts["global_illumination_quality"] = q;
+        opts["lighting_quality"] = q;
+        opts["reflection_quality"] = q;
+        opts["volumetrics_quality"] = q;
+        opts["water_quality"] = q;
+        opts["particle_quality"] = q;
+        opts["tessellation"] = q;
+        opts["subsurface_scatter_quality"] = q;
+        opts["bvh_quality"] = highVram ? "medium" : "low";
+        opts["rt_directional_shadows"] = highVram ? "medium" : "low";
+        opts["rt_local_shadows"] = highVram ? "medium" : "off";
+        opts["rt_lod_light_shadows"] = "off";
+        opts["rt_dynamic_shadows"] = "off";
+        opts["grass_lod"] = lowVram ? "0.5" : midVram ? "0.75" : "1";
+        opts["lod_scale"] = lowVram ? "0.75" : "1";
+        opts["vehicle_hd_count"] = lowVram ? "2" : "4";
         opts["async_compute_enabled"] = "on";
         opts["transfer_queues_enabled"] = "on";
-        opts["vrs_enabled"] = "on";
+        opts["vrs_enabled"] = highVram ? "off" : "on";
         return opts;
     }
 
